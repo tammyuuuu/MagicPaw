@@ -70,6 +70,7 @@ body:has(#home:not([hidden])){position:fixed;inset:0;width:100%;height:100%;over
 #event-tag,#date-empty:not([hidden])~.event-title{margin-block-end:auto}
 .reminder-date{
   --calendar-accent:var(--event-accent,var(--active));
+  color:color-mix(in srgb,var(--event-text,var(--ink)) 88%,var(--event-bg,var(--blue)));
   position:relative;padding:.72em .55em .34em;
   font-size:clamp(19px,5.2vw,25px);font-weight:500;line-height:1.25;
   border:1.5px solid var(--calendar-accent);border-radius:.52em;

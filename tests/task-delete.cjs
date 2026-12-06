@@ -171,7 +171,16 @@ async function checkLayout(browser,url){
   for(const asc of ['aries','taurus','gemini','cancer']){
     await show([{...event,kind:'holiday',holiday:'teacher',name:'教师节'}],asc);
     const [ring,heart,icon,date,tag,background,stamp]=await colors();
-    assert.notEqual(ring,heart);assert.equal(heart,icon);assert.equal(date,tag);assert.equal(background,stamp);
+    assert.notEqual(ring,heart);assert.equal(heart,icon);assert.notEqual(date,tag);assert.equal(background,stamp);
+    const softenedText=await page.locator('#reminder-date').evaluate(el=>{
+      const sample=document.createElement('span');
+      sample.style.color='color-mix(in srgb,var(--event-text,var(--ink)) 88%,var(--event-bg,var(--blue)))';
+      el.append(sample);
+      const color=getComputedStyle(sample).color;
+      sample.remove();
+      return color;
+    });
+    assert.equal(date,softenedText);
     palettes.add(ring);
   }
   assert.equal(palettes.size,4);
