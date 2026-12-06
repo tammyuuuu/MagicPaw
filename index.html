@@ -69,13 +69,16 @@ body:has(#home:not([hidden])){position:fixed;inset:0;width:100%;height:100%;over
 #date-empty,.reminder-date{margin-block-start:auto}
 #event-tag,#date-empty:not([hidden])~.event-title{margin-block-end:auto}
 .reminder-date{
+  --calendar-accent:var(--event-accent,var(--active));
   position:relative;padding:.72em .55em .34em;
   font-size:clamp(19px,5.2vw,25px);font-weight:500;line-height:1.25;
-  border:2px solid var(--event-accent,var(--active));border-radius:.52em;
+  border:1.5px solid var(--calendar-accent);border-radius:.52em;
+  border-color:color-mix(in srgb,var(--calendar-accent) 65%,transparent);
+  border-color:hsl(from var(--calendar-accent) h calc(s * .7) l / calc(alpha * .65));
   background:linear-gradient(var(--event-bg,var(--blue)) 22%,transparent 22%);
 }
 .reminder-date::before,.reminder-date::after{
-  content:"";position:absolute;top:-2px;width:.18em;height:.46em;
+  content:"";position:absolute;top:-1.5px;width:.18em;height:.46em;
   border:inherit;border-radius:1em;background:var(--event-bg,var(--blue));
 }
 .reminder-date::before{left:20%}.reminder-date::after{right:20%}

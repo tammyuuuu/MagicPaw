@@ -171,17 +171,17 @@ async function checkLayout(browser,url){
   for(const asc of ['aries','taurus','gemini','cancer']){
     await show([{...event,kind:'holiday',holiday:'teacher',name:'教师节'}],asc);
     const [ring,heart,icon,date,tag,background,stamp]=await colors();
-    assert.equal(ring,heart);assert.equal(heart,icon);assert.equal(date,tag);assert.equal(background,stamp);
+    assert.notEqual(ring,heart);assert.equal(heart,icon);assert.equal(date,tag);assert.equal(background,stamp);
     palettes.add(ring);
   }
   assert.equal(palettes.size,4);
   await show([{...event,kind:'custom'}]);
   const [ring,heart]=await colors();
-  assert.equal(ring,heart);
+  assert.notEqual(ring,heart);
   await show([]);
-  assert.equal((await colors())[2],ring);
+  assert.equal((await colors())[2],heart);
   await page.evaluate(()=>document.documentElement.style.setProperty('--brand','rebeccapurple'));
-  assert.notEqual((await colors())[2],ring);
+  assert.notEqual((await colors())[2],heart);
   await page.click('#home-dates');
   assert(await page.locator('#date-new').isVisible());
   console.log('PASS compact date card, empty state, color inheritance, wrapping and two columns at 320, 390 and 768px');
