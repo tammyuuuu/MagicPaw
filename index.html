@@ -58,28 +58,34 @@ body:has(#home:not([hidden])){position:fixed;inset:0;width:100%;height:100%;over
 #home .mini-chart-wrap{flex:1 1 0;overflow:hidden}
 #home .mini-chart-wrap svg{height:100%;width:100%;min-height:0;object-fit:contain}
 #home .mini-house-line{margin:4px 0}
-#home-dates{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;text-align:left}
+#home-dates{display:flex;flex-direction:column;align-items:stretch;text-align:left}
+#home-dates .link{margin-top:0}
 .calendar-center{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;
-  min-height:0;width:100%;overflow:auto;padding:8px 0;gap:clamp(6px,1.2vh,12px);
+  display:flex;flex:1 1 0;flex-direction:column;align-items:center;
+  min-height:0;overflow:auto;gap:clamp(6px,1.2vh,12px);
   text-align:center;overflow-wrap:anywhere;color:var(--event-text,var(--ink));
 }
 .calendar-center>*{flex:none;max-width:100%}
+#date-empty,.reminder-date{margin-block-start:auto}
+#event-tag,#date-empty:not([hidden])~.event-title{margin-block-end:auto}
 .reminder-date{
-  position:relative;margin-top:6px;padding:.72em .55em .34em;
+  position:relative;padding:.72em .55em .34em;
   font-size:clamp(19px,5.2vw,25px);font-weight:500;line-height:1.25;
   border:2px solid var(--event-accent,var(--active));border-radius:.52em;
   background:linear-gradient(var(--event-bg,var(--blue)) 22%,transparent 22%);
 }
 .reminder-date::before,.reminder-date::after{
-  content:"";position:absolute;top:-.36em;width:.18em;height:.46em;
+  content:"";position:absolute;top:-2px;width:.18em;height:.46em;
   border:inherit;border-radius:1em;background:var(--event-bg,var(--blue));
 }
 .reminder-date::before{left:20%}.reminder-date::after{right:20%}
-.event-title{font-size:15px;line-height:1.5;color:#526c78;text-wrap:balance}
+.event-title{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden;max-height:3em;font-size:15px;line-height:1.5;color:#526c78;text-wrap:balance;
+}
 #event-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--event-bg,var(--blue))}
 #event-tag svg{flex:none;width:14px;height:14px;stroke:var(--event-accent,var(--active))}
-#event-tag span{min-width:0}
+#event-tag span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #date-empty{width:clamp(56px,16vw,76px);height:auto;color:var(--event-accent,var(--active))}
 #date-empty:not([hidden])~.event-title{max-width:min(100%,7em);font-size:14px}
 #cal-day-check .cal-pending{color:#81959f;background:transparent}
