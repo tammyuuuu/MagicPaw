@@ -7,6 +7,8 @@ const ROOT = self.registration.scope;
 const PREFIX = 'paw:' + new URL(ROOT).pathname + ':';
 const META = PREFIX + 'meta';
 const MEDIA = PREFIX + 'media';
+// Bump for worker-only fixes that need a page reload, even when the HTML is unchanged.
+const SHELL_VERSION = 2;
 const POINTER = new URL('__paw_current', ROOT).href;
 const CORE = ['index.html', 'manifest.webmanifest', 'storage.js', 'sleep.js', 'pwa.js',
   'cycle-data.js', 'cycle.js', 'cycle.css',
@@ -16,6 +18,8 @@ const IMAGES = ['assets/icon-192.png', 'assets/icon-512.png',
 const urlOf = path => new URL(path, ROOT).href;
 const mediaURLs = new Set(IMAGES.map(urlOf));
 let refreshing, warming;
+const isImageResponse = response => response?.status === 200 &&
+  response.headers.get('content-type')?.startsWith('image/');
 async function current() {
   const response = await (await caches.open(META)).match(POINTER);
   return response ? response.text() : null;
@@ -34,7 +38,7 @@ async function network(url) {
     const type = response.headers.get('content-type') || '';
     if (url.endsWith('.js') && !/javascript/.test(type)) throw Error('Invalid script response');
     if (url.endsWith('.css') && !type.startsWith('text/css')) throw Error('Invalid stylesheet response');
-    if (/\.(webp|png)$/.test(url) && !type.startsWith('image/')) throw Error('Invalid image response');
+    if (/\.(webp|png)$/.test(url) && !isImageResponse(response)) throw Error('Invalid image response');
     return response;
   } finally { clearTimeout(timer); }
 }
@@ -47,7 +51,7 @@ async function refreshShell() {
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
     }));
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(digests.join('-')));
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([SHELL_VERSION, ...digests].join('-')));
     const version = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
     if (await current() !== version) {
       const cache = await caches.open(PREFIX + 'shell:' + version);
@@ -65,14 +69,16 @@ async function refreshShell() {
 async function warmImages() {
   if (warming) return warming;
   warming = (async () => {
-    const cache = await caches.open(MEDIA);
+    const cache = await caches.open(MEDIA).catch(() => null);
     let count = 0;
     // Only the actual deck and two install icons, never source PNGs or development files.
-    for (let offset = 0; offset < IMAGES.length; offset += 4) {
+    for (let offset = 0; cache && offset < IMAGES.length; offset += 4) {
       await Promise.all(IMAGES.slice(offset, offset + 4).map(async path => {
         const url = urlOf(path);
-        if (await cache.match(url)) { count++; return; }
-        try { await cache.put(url, await network(url)); count++; } catch (_) {}
+        try {
+          if (!isImageResponse(await cache.match(url))) await cache.put(url, await network(url));
+          count++;
+        } catch (_) {}
       }));
     }
     await tell({type:'PAW_OFFLINE', count, total:IMAGES.length});
@@ -123,12 +129,16 @@ self.addEventListener('fetch', event => {
       return response || fetch(request);
     })());
   } else if (mediaURLs.has(url.href)) {
-    const cached = caches.open(MEDIA).then(cache => cache.match(url.href));
-    const fresh = network(url.href).then(async response => {
-      await (await caches.open(MEDIA)).put(url.href, response.clone()); return response;
+    const store = caches.open(MEDIA).catch(() => null);
+    const cached = store.then(cache => cache?.match(url.href)).catch(() => undefined);
+    const fresh = network(url.href);
+    // A cache failure must not block delivery of a successful network response.
+    const updateCache = fresh.then(response => {
+      const copy = response.clone();
+      return store.then(cache => cache?.put(url.href, copy));
     });
-    event.waitUntil(fresh.catch(() => {}));
-    event.respondWith(cached.then(response => response || fresh));
+    event.waitUntil(updateCache.catch(() => {}));
+    event.respondWith(cached.then(response => isImageResponse(response) ? response : fresh));
   }
 });
 
