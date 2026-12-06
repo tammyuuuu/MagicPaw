@@ -8,7 +8,7 @@ const key='daily-tarot-journal-v1';
 const server=http.createServer(async(req,res)=>{
   try{
     const file=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\//,'')||'index.html');
-    res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':'application/octet-stream');
+    res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');
     res.end(await fs.readFile(file));
   }catch{res.writeHead(404);res.end();}
 });
@@ -22,8 +22,10 @@ const server=http.createServer(async(req,res)=>{
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({days:{},reminders:[],tasks:[{id:'t1',name:'待删除任务',house:6,planIds:['p1']},{id:'t2',name:'保留任务',house:6,planIds:[]}],plans:[{id:'p1',taskId:'t1',name:'待删除任务',house:6,freq:'daily'}],checklog:{'2026-09-01':['p1']}}));
     },{key});
     const page=await context.newPage();
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    await page.locator('#tab-profile').click();
+    const url=`http://127.0.0.1:${server.address().port}/`;
+    await page.clock.setFixedTime(new Date('2026-09-03T12:00:00'));
+    await page.goto(url);
+    await page.locator('#tab-tasks').click();
     await page.locator('#chart .chart-sect').nth(5).click();
     const del=page.getByRole('button',{name:'删除任务：待删除任务',exact:true});
     await del.waitFor();
@@ -38,10 +40,105 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(saved.plans.length,0);
     assert.deepEqual(saved.checklog['2026-09-01'],['p1']);
     await page.reload();
-    await page.locator('#tab-profile').click();
+    await page.locator('#tab-tasks').click();
     await page.locator('#chart .chart-sect').nth(5).click();
     assert.equal(await del.count(),0,'task stays deleted after reload');
     assert.equal(await page.getByRole('button',{name:'删除任务：保留任务',exact:true}).count(),1);
+    await page.locator('.cal-cell[aria-label="2026-09-01"]').click();
+    assert.equal(await page.locator('#cal-day-check .cal-done-item').textContent(),'✓ 待删除任务');
     console.log('PASS task deletion, cancel, linked plan removal, history preservation, reload');
+    await checkHistory(browser,url);
+    await checkLayout(browser,url);
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function checkHistory(browser,url){
+  const page=await browser.newPage({serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const legacy={
+    days:{},tasks:[{id:'a',name:'跑步',house:6,planIds:['run','old']}],
+    plans:[{id:'run',taskId:'a',name:'跑步',house:6,freq:'weekly'},{id:'walk',name:'散步',house:6}],
+    checklog:{'2026-09-01':['run','old','gone',123],'2026-09-02':['old']}
+  };
+  await page.addInitScript(({key,legacy})=>{
+    if(localStorage.getItem(key))return;
+    localStorage.setItem(key,JSON.stringify(legacy));
+    localStorage.setItem(key+':previous',JSON.stringify({
+      checklog:{'2026-09-01':['gone','extra']},
+      plans:[{id:'gone',name:'跳绳'},{id:'extra',name:'不应导入'}]
+    }));
+  },{key,legacy});
+  const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+  const rows=()=>page.locator('#cal-day-check .cal-done-item').allTextContents();
+  const day=n=>page.locator('.cal-cell[aria-label="2026-09-0'+n+'"]');
+  const run=page.locator('.plan-row').first();
+  await page.clock.setFixedTime(new Date('2026-09-03T23:58:00'));
+  await page.goto(url);
+  await page.click('#tab-tasks');
+  await day(1).click();
+  assert.deepEqual(await rows(),['✓ 跑步','✓ 跑步','✓ 跳绳','✓ 名称未记录（ID 123）']);
+  assert.deepEqual(await read(),legacy,'viewing history does not write back');
+  await page.click('#tab-home');
+  await run.click();
+  const first=(await read()).checkSnapshots['2026-09-03'];
+  assert.deepEqual(first.map(p=>[p.name,p.done]),[['跑步',true],['散步',false]]);
+  assert.equal(first[0].freq,'weekly');
+  await page.click('#plan-edit');
+  await page.locator('.plan-edit-name').first().fill('爬山');
+  await page.locator('.plan-del').last().click();
+  await page.click('#plans-save');
+  assert.deepEqual((await read()).checkSnapshots['2026-09-03'],first);
+  await page.clock.setFixedTime(new Date('2026-09-04T00:01:00'));
+  await run.click();
+  assert.deepEqual((await read()).checklog,{...legacy.checklog,'2026-09-03':['run'],'2026-09-04':['run']});
+  await run.click();
+  assert.deepEqual((await read()).checklog,{...legacy.checklog,'2026-09-03':['run']});
+  await run.click();
+  await page.click('#plan-edit');
+  await page.click('.plan-del');
+  await page.click('#plans-save');
+  await page.reload();
+  await page.click('#tab-tasks');
+  await page.locator('#chart .chart-sect').nth(5).click();
+  assert.equal(await page.locator('.task-row').filter({hasText:'爬山'}).locator('.task-count').textContent(),'打卡 4 次','count each date once across plan IDs');
+  assert.deepEqual(await rows(),['✓ 爬山']);
+  await day(3).click();
+  assert.deepEqual(await rows(),['✓ 跑步','未完成 · 散步']);
+  await day(1).click();
+  assert.deepEqual(await rows(),['✓ 跑步','✓ 跑步','✓ 跳绳','✓ 名称未记录（ID 123）']);
+  assert.equal(await page.locator('.cal-cell .dot').count(),4);
+  await day(5).click();
+  assert.match(await page.locator('#cal-day-check').textContent(),/还没有打卡/);
+  console.log('PASS legacy ID recovery, midnight, rename, removal, undo, daily snapshots and counts');
+}
+
+async function checkLayout(browser,url){
+  const page=await browser.newPage({serviceWorkers:'block'});
+  await page.clock.setFixedTime(new Date('2026-09-03T12:00:00'));
+  await page.addInitScript(key=>localStorage.setItem(key,JSON.stringify({
+    days:{},importantDates:[{id:'event',kind:'custom',name:'生日聚会',system:'solar',date:'2026-09-04',enabled:true,actions:['准备礼物'],completed:{}}]
+  })),key);
+  await page.goto(url);
+  assert.equal(await page.locator('#reminder-date').textContent(),'明天');
+  for(const [width,height] of [[320,568],[390,844],[768,1024]]){
+    await page.setViewportSize({width,height});
+    await page.reload();
+    const boxes=await page.evaluate(()=>['#home article','#home-dates','.calendar-center','#reminder-date','#event-title','#event-tag'].map(selector=>{
+      const el=document.querySelector(selector);
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,center:x+width/2,align:getComputedStyle(el).textAlign,overflow:el.scrollWidth-el.clientWidth};
+    }));
+    const [left,card,content,...items]=boxes;
+    assert(left.x+left.width<card.x && left.y===card.y && left.width===card.width);
+    assert(content.width>card.width*.7);
+    for(const item of items){
+      assert(Math.abs(item.center-card.center)<1 && item.width===content.width);
+      assert.equal(item.align,'center');
+      assert.equal(item.overflow,0);
+    }
+    await page.locator('#event-title,#event-tag').evaluateAll(els=>els.forEach(el=>el.textContent='AnniversaryCelebration'.repeat(2)));
+    assert(await page.locator('.calendar-center').evaluate(el=>el.scrollWidth===el.clientWidth &&
+      el.firstElementChild.getBoundingClientRect().top>=el.getBoundingClientRect().top));
+  }
+  console.log('PASS date card width, centering, wrapping and two columns at 320, 390 and 768px');
+}

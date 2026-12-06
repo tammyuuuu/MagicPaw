@@ -13,7 +13,7 @@
   function validate(value) {
     const object = v => v && typeof v === 'object' && !Array.isArray(v);
     if (!object(value)) throw Error('备份格式无效');
-    for (const key of ['days', 'checklog']) {
+    for (const key of ['days', 'checklog', 'checkSnapshots']) {
       if (key in value && !object(value[key])) throw Error(key + ' 数据格式异常');
     }
     for (const key of ['tasks', 'plans', 'reminders', 'importantDates']) {
@@ -21,9 +21,51 @@
     }
     if (Object.values(value.days || {}).some(v => !object(v) || ('notes' in v && !Array.isArray(v.notes)))) throw Error('日运数据格式异常');
     if (Object.values(value.checklog || {}).some(v => !Array.isArray(v))) throw Error('打卡数据格式异常');
+    if (Object.values(value.checkSnapshots || {}).some(day => !Array.isArray(day) ||
+      day.some(item => !object(item) || typeof item.id !== 'string' || typeof item.done !== 'boolean' ||
+        ('name' in item && typeof item.name !== 'string')))) throw Error('打卡快照格式异常');
     return value;
   }
+  // Only use saved associations. Default plans created during startup are not historical evidence.
+  function savedName(data, day, id) {
+    const snapshot = data.checkSnapshots?.[day]?.find(item => item.id === id);
+    if (snapshot?.name) return snapshot.name;
+    const plan = data.plans?.find(p => p.id != null && String(p.id) === id);
+    if (plan) return plan.name;
+    const tasks = data.tasks?.filter(t => Array.isArray(t.planIds) && t.planIds.some(p => String(p) === id));
+    if (tasks?.length === 1) return tasks[0].name;
+  }
+  function prepareChecks(data) {
+    const snapshots = data.checkSnapshots ??= {};
+    const log = data.checklog ??= {};
+    let backups;
+    for (const [day, ids] of Object.entries(log)) {
+      if (!ids.length) continue;
+      const items = snapshots[day] ??= [];
+      for (const id of new Set(ids.map(String))) {
+        if (items.some(item => item.id === id)) continue;
+        // A backup can supply a label for an existing check, never a new check.
+        backups ??= [ORIGINAL, PREVIOUS].flatMap(key => {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw && raw !== baseline ? [validate(JSON.parse(raw))] : [];
+          }
+          catch (_) { return []; }
+        });
+        let name;
+        for (const backup of backups) {
+          if (!backup.checklog?.[day]?.some(p => String(p) === id)) continue;
+          name = savedName(backup, day, id);
+          if (name) break;
+        }
+        name ||= savedName(data, day, id);
+        items.push(name ? {id, name, done:true} : {id, done:true});
+      }
+    }
+    return data;
+  }
   const api = window.PawStorage = {
+    prepareChecks,
     load() {
       try {
         baseline = localStorage.getItem(KEY);

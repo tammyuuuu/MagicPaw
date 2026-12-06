@@ -112,6 +112,8 @@ const server = http.createServer(async (req, res) => {
     const download = await downloadPromise;
     const backup = JSON.parse(await fs.readFile(await download.path(),'utf8'));
     assert.deepEqual(backup.data.checklog,saved.checklog);
+    assert.equal(backup.data.checkSnapshots['2026-09-01'][0].name,'旧打卡');
+    assert.deepEqual(backup.data.checkSnapshots,saved.checkSnapshots);
     assert.deepEqual(backup.data.importantDates,saved.importantDates);
     const corrupt = '{broken-json';
     await page.evaluate(([key,value])=>localStorage.setItem(key,value),[KEY,corrupt]);
@@ -124,6 +126,7 @@ const server = http.createServer(async (req, res) => {
     await page.waitForFunction(key=>{try{return JSON.parse(localStorage.getItem(key)).days}catch{return false}},KEY);
     await page.waitForSelector('#plan-list .plan-row');
     assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).checklog,KEY),saved.checklog);
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).checkSnapshots,KEY),saved.checkSnapshots);
     console.log('PASS full backup/restore and corrupt data write protection');
 
     revision = ' TEST-FINAL'; workerRevision = '\n// Worker update test\n';

@@ -58,7 +58,11 @@ body:has(#home:not([hidden])){position:fixed;inset:0;width:100%;height:100%;over
 #home .mini-chart-wrap{flex:1 1 0;overflow:hidden}
 #home .mini-chart-wrap svg{height:100%;width:100%;min-height:0;object-fit:contain}
 #home .mini-house-line{margin:4px 0}
-#home .calendar-center{min-height:0;overflow:auto;padding:8px 0}
+#home-dates{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;text-align:center}
+#home-dates .calendar-center{width:100%;min-height:0;overflow:auto;padding:8px 0;justify-content:safe center}
+#home-dates .calendar-center>*{width:100%;flex:none;text-align:center;overflow-wrap:anywhere}
+#cal-day-check .cal-pending{color:#81959f;background:transparent}
+#cal-day-check .cal-done-item{overflow-wrap:anywhere}
 #home .home-actions button,#home .plan-foot button,#home .mini-go,#home .link{padding-top:9px;padding-bottom:9px}
 #home .plan-row{flex-shrink:0}
 #home .plan-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.45;max-height:2.9em}
@@ -317,7 +321,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   const cardOrder=[47,17,19,50,18,...Array.from({length:78},(_,i)=>i).filter(id=>![47,17,19,50,18].includes(id))];
   const deck=cardOrder.map(id=>{const content=window.TAROT_DAILY_CONTENT.find(card=>card.id===id);return {name:content.nameZh,image:String(id),upright:content.upright,reversed:content.reversed};});
   const defaults = () => ({days:{},reminders:[{date:'9/15',name:'母亲生日',action:'送礼物'}],tasks:[]});
-  let state = PawStorage.load() || defaults();
+  let state = PawStorage.prepareChecks(PawStorage.load() || defaults());
   if(!state.days || typeof state.days!=='object' || Array.isArray(state.days)) state.days={};
   for(const key in state.days){const d=state.days[key];if(d&&typeof d==='object'){if(typeof d.note==='string'&&d.note.trim()&&!Array.isArray(d.notes))d.notes=[{v:d.note,t:null}];if(!Array.isArray(d.notes))delete d.notes;}}
   if(!Array.isArray(state.reminders)) state.reminders=defaults().reminders;
@@ -330,7 +334,6 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   const planFreq={daily:'每天',weekly:'每周',monthly:'每月'};
   if(!Array.isArray(state.plans))state.plans=[{id:'p1',name:'眼保健操',freq:'daily',house:6},{id:'p2',name:'散步 1 次',freq:'weekly',house:6},{id:'p3',name:'游泳 1 次',freq:'monthly',house:6},{id:'p4',name:'学会 1 支舞蹈',freq:'monthly',house:5}];
   state.plans=state.plans.filter(p=>p&&typeof p.name==='string'&&String(p.name).trim()).map(p=>({...p,id:String(p.id||'p'+Math.random().toString(36).slice(2,8)),taskId:p.taskId?String(p.taskId):'',name:String(p.name).trim(),freq:planFreq[p.freq]?p.freq:'daily',house:Number(p.house)>=1&&Number(p.house)<=12?Number(p.house):(autoPlanHouse(p.name)||6)}));
-  if(!state.checklog||typeof state.checklog!=='object'||Array.isArray(state.checklog))state.checklog={};
   function syncTaskLibrary(){state.plans.forEach(plan=>{let task=state.tasks.find(item=>item.id===plan.taskId)||state.tasks.find(item=>item.name===plan.name&&Number(item.house)===Number(plan.house));if(!task){task={id:'t'+Math.random().toString(36).slice(2,8),name:plan.name,house:plan.house,planIds:[]};state.tasks.push(task);}task.name=plan.name;task.house=plan.house;plan.taskId=task.id;if(!Array.isArray(task.planIds))task.planIds=[];if(!task.planIds.includes(plan.id))task.planIds.push(plan.id);});}
   function taskCheckCount(task){const ids=new Set(task.planIds||[]);return Object.values(state.checklog).reduce((count,day)=>count+(Array.isArray(day)&&day.some(id=>ids.has(String(id)))?1:0),0);}
   syncTaskLibrary();
@@ -403,7 +406,54 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   function element(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
   function picture(d){const c=cardFor(d);const img=document.createElement('img');img.src=cardImages[c?c.image:'back-mobile'];img.alt=c?c.name:'牌背';if(c&&d.card.reversed)img.style.transform='rotate(180deg)';return img;}
   function meaningful(d){return d&&(d.card||(d.notes&&d.notes.length)||d.checked||Object.keys(d.scores||{}).length);}
-  function renderPlans(){const list=$('plan-list');if(!list)return;list.replaceChildren();const todayKey=dateKey(new Date());const done=state.checklog[todayKey]||[];state.plans.forEach(p=>{const row=element('button',undefined,'plan-row');paintHouseRow(row,p.house);row.setAttribute('aria-pressed',done.includes(p.id));const mark=element('span',done.includes(p.id)?'✓':'','plan-mark');const name=element('span',p.name,'plan-name');const freq=element('span',planFreq[p.freq]||'','plan-freq');row.append(mark,name,freq);row.setAttribute('aria-label',p.name+(done.includes(p.id)?'：已完成':'：待完成'));row.onclick=()=>{let arr=state.checklog[todayKey];if(!arr)arr=state.checklog[todayKey]=[];const at=arr.indexOf(p.id);if(at>=0){arr.splice(at,1);if(!arr.length)delete state.checklog[todayKey];}else arr.push(p.id);save();renderPlans();renderCalIfOpen();};list.append(row);});if(!state.plans.length)list.append(element('p','还没有打卡项，点“编辑”添加','plan-empty'));const now=new Date();const monday=offsetDay(now,-((now.getDay()+6)%7));let days=0;for(let i=0;i<7;i++){const k=dateKey(offsetDay(monday,i));if((state.checklog[k]||[]).length)days++;}const summary=document.getElementById('check-summary');if(summary)summary.textContent=`本周打卡 ${days}/7 天`;}
+  function togglePlan(plan){
+    // Check-ins follow the calendar day, even if the home screen was left open overnight.
+    const key=dateKey(new Date());
+    const ids=state.checklog[key]||[];
+    const done=!ids.some(id=>String(id)===plan.id);
+    const next=done?[...ids,plan.id]:ids.filter(id=>String(id)!==plan.id);
+    if(next.length)state.checklog[key]=next;
+    else delete state.checklog[key];
+
+    // Record the day's list once. A pending item may have been renamed before it was checked.
+    const items=state.checkSnapshots[key]??=[];
+    const known=new Map(items.map(item=>[item.id,item]));
+    for(const {id,taskId,name,freq,house} of state.plans){
+      const item=known.get(id);
+      if(!item){
+        const entry={id,taskId,name,freq,house,done:id===plan.id&&done};
+        items.push(entry);
+        known.set(id,entry);
+      }else if(id===plan.id){
+        if(done)Object.assign(item,{taskId,name,freq,house});
+        item.done=done;
+      }
+    }
+    save();renderPlans();renderCalIfOpen();
+  }
+  function renderPlans(){
+    const list=$('plan-list');if(!list)return;
+    list.replaceChildren();
+    const now=new Date();
+    const done=new Set((state.checklog[dateKey(now)]||[]).map(String));
+    state.plans.forEach(p=>{
+      const checked=done.has(p.id);
+      const row=element('button',undefined,'plan-row');paintHouseRow(row,p.house);
+      row.setAttribute('aria-pressed',checked);
+      const mark=element('span',checked?'✓':'','plan-mark');
+      const name=element('span',p.name,'plan-name');
+      const freq=element('span',planFreq[p.freq]||'','plan-freq');
+      row.append(mark,name,freq);
+      row.setAttribute('aria-label',p.name+(checked?'：已完成':'：待完成'));
+      row.onclick=()=>togglePlan(p);
+      list.append(row);
+    });
+    if(!state.plans.length)list.append(element('p','还没有打卡项，点“编辑”添加','plan-empty'));
+    const monday=offsetDay(now,-((now.getDay()+6)%7));
+    let days=0;
+    for(let i=0;i<7;i++){const k=dateKey(offsetDay(monday,i));if((state.checklog[k]||[]).length)days++;}
+    const summary=document.getElementById('check-summary');if(summary)summary.textContent=`本周打卡 ${days}/7 天`;
+  }
   const ZODIAC=[['aries','白羊座'],['taurus','金牛座'],['gemini','双子座'],['cancer','巨蟹座'],['leo','狮子座'],['virgo','处女座'],['libra','天秤座'],['scorpio','天蝎座'],['sagittarius','射手座'],['capricorn','摩羯座'],['aquarius','水瓶座'],['pisces','双鱼座']];
   const HOUSE_NAMES={1:'自我与外形',2:'财富与价值',3:'沟通与学习',4:'家庭与根基',5:'爱情与创造',6:'健康与日常',7:'伴侣与合作',8:'深度与转变',9:'远方与信念',10:'事业与地位',11:'朋友与社群',12:'灵性与放松'};
   const HOUSE_TASK_OPTIONS={
@@ -548,7 +598,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   $('export-json').onclick=()=>{const rows=exportRows();if(rows)download(new Blob([JSON.stringify({version:2,refreshHour:6,records:rows.map(([date,d])=>({date,...d,cardInfo:cardFor(d)}))},null,2)],{type:'application/json'}),'日运记录.json');};
   $('export-csv').onclick=()=>{const rows=exportRows();if(!rows)return;const cell=v=>'"'+String(v??'').replace(/^[=+@-]/,match=>"'"+match).replace(/"/g,'""')+'"';const data=[['日期','牌组','牌名','正逆位',...categories,'文字记录'],...rows.map(([date,d])=>[date,cardFor(d)?'维特塔罗':'',cardFor(d)?.name||'',cardFor(d)?(d.card.reversed?'逆位':'正位'):'',...categories.map(c=>d.scores?.[c]??''),(d.notes||[]).map(n=>n.v).join('\n')])];download(new Blob(['\uFEFF'+data.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'日运记录.csv');};
   $('export-day').onclick=async()=>{const key=selectedDate,d=JSON.parse(JSON.stringify(getDay(key))),c=cardFor(d);const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');canvas.width=750;ctx.font='26px sans-serif';const lines=[];for(const n of d.notes||[]){const head=n.t?fmtTime(n.t)+'  ':'';let line='';for(const ch of head+n.v){if(ch==='\n'||ctx.measureText(line+ch).width>630){lines.push(line);line=ch==='\n'?'':ch;}else line+=ch;}if(line)lines.push(line);lines.push('');}const scores=Object.entries(d.scores||{});canvas.height=620+scores.length*44+lines.length*42;ctx.fillStyle='#f1f7f9';ctx.fillRect(0,0,750,canvas.height);ctx.fillStyle='#426b7b';ctx.font='32px sans-serif';ctx.fillText('今日留爪 · '+key,60,70);if(c){const img=new Image();img.src=cardImages[c.image];await img.decode();ctx.save();if(d.card.reversed){ctx.translate(470,425);ctx.rotate(Math.PI);ctx.drawImage(img,0,0,190,326);}else ctx.drawImage(img,280,99,190,326);ctx.restore();}ctx.font='28px sans-serif';ctx.fillText(c?c.name+' · '+(d.card.reversed?'逆位':'正位'):'这一天的记录',60,485);ctx.font='26px sans-serif';scores.forEach(([k,v],i)=>ctx.fillText(k+'：'+(v?v+'/5':'未评分'),60,540+i*44));lines.forEach((text,i)=>ctx.fillText(text,60,590+scores.length*44+i*42));canvas.toBlob(blob=>{if(blob)download(blob,key+'-日运记录.png');},'image/png');};
-  window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue||!PawStorage.acceptExternal(event))return;try{const incoming=JSON.parse(event.newValue);if(incoming?.days){state=incoming;if(!Array.isArray(state.importantDates))state.importantDates=[];render();if(selectedDate)renderDetail();}}catch(_){}});
+  window.addEventListener('storage',event=>{if(event.key!==KEY||!event.newValue||!PawStorage.acceptExternal(event))return;try{const incoming=JSON.parse(event.newValue);if(incoming?.days){state=PawStorage.prepareChecks(incoming);if(!Array.isArray(state.importantDates))state.importantDates=[];render();renderCalIfOpen();if(selectedDate)renderDetail();}}catch(_){}});
 
 
   // Dates use calendar days at midnight, independent of the tarot 06:00 boundary.
@@ -636,9 +686,13 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     const todayKey=dateKey(new Date());
     title.textContent=calSel===todayKey?'今天 · '+calSel:calSel.replace('-','年').replace('-','月')+'日';
     const cb=$('cal-day-check'),eb=$('cal-day-events');
-    cb.replaceChildren();cb.append(element('strong','当天打卡完成'));
-    const ids=state.checklog[calSel]||[];const matched=state.plans.filter(p=>ids.includes(p.id));
-    if(matched.length)matched.forEach(p=>cb.append(element('div','✓ '+p.name,'cal-done-item')));else cb.append(element('p',ids.length?'（打卡项已变更）':'这一天还没有打卡','cal-empty'));
+    cb.replaceChildren();cb.append(element('strong','当天打卡'));
+    const items=state.checkSnapshots[calSel]||[];
+    for(const item of items){
+      const name=item.name||'名称未记录（ID '+item.id+'）';
+      cb.append(element('div',(item.done?'✓ ':'未完成 · ')+name,item.done?'cal-done-item':'cal-done-item cal-pending'));
+    }
+    if(!items.length)cb.append(element('p','这一天还没有打卡','cal-empty'));
     eb.replaceChildren();eb.append(element('strong','重要日期'));
     const evs=state.importantDates.filter(ev=>ev.enabled&&eventOnKey(ev,calSel));
     if(evs.length)evs.forEach(ev=>{const line=element('div',ev.name+(ev.actions&&ev.actions.length?' · '+ev.actions.join(' / '):''),'cal-done-item');line.onclick=()=>{switchTab('calendar');openEvent(ev.id,calSel)};line.style.cursor='pointer';paintEvent(line,ev,calSel);eb.append(line);});else eb.append(element('p','这一天没有重要日期','cal-empty'));
@@ -675,8 +729,15 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   document.querySelectorAll('[data-action]').forEach(button=>button.onclick=()=>{const lines=$('date-actions').value.split('\n').filter(Boolean);if(!lines.includes(button.dataset.action))lines.push(button.dataset.action);$('date-actions').value=lines.join('\n');});
   $('date-form').onsubmit=event=>{event.preventDefault();const e=readEvent(),rule=ruleFor(e);if(!e.name){$('date-error').textContent='请填写事件名称';return;}if(e.kind!=='holiday'&&!e.systems.length){$('date-error').textContent='请至少勾选阳历或阴历';return;}if(e.kind!=='holiday'&&e.systems.includes('lunar')&&e.day>30){$('date-error').textContent='阴历日期最多为三十，请重新选择日子';return;}if(e.kind!=='holiday'&&e.systems.includes('solar')&&(!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.date))||new Date(e.date).toISOString().slice(0,10)!==e.date)){$('date-error').textContent='请选择有效日期';return;}if((rule.system==='lunar'||e.systems?.includes('lunar'))&&!lunarFormatter){$('date-error').textContent='当前浏览器不支持农历转换，请选择公历';return;}if(e.kind==='holiday'&&state.importantDates.some(x=>x.id!==e.id&&x.kind==='holiday'&&x.holiday===e.holiday)){$('date-error').textContent='这个节日已经添加，可以返回列表编辑';return;}const i=state.importantDates.findIndex(x=>x.id===e.id);if(i>=0){e.completed=state.importantDates[i].completed||{};state.importantDates[i]=e;}else{e.completed={};state.importantDates.push(e);}save();showDateOverview();render();};
   $('date-delete').onclick=()=>{$('date-delete-confirm').hidden=false;};$('date-delete-no').onclick=()=>{$('date-delete-confirm').hidden=true;};$('date-delete-yes').onclick=()=>{state.importantDates=state.importantDates.filter(e=>e.id!==viewingEvent);save();showDateOverview();render();};
-  let lastCalendarDay=calendarNow();setInterval(()=>{const key=calendarNow();if(key!==lastCalendarDay){lastCalendarDay=key;renderDates();}},30000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderDates();});
+  let lastCalendarDay=calendarNow();
+  function refreshCalendarDay(forceDates=false){
+    const key=calendarNow();
+    const changed=key!==lastCalendarDay;
+    if(changed){lastCalendarDay=key;renderPlans();renderCalIfOpen();}
+    if(changed||forceDates)renderDates();
+  }
+  setInterval(refreshCalendarDay,30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendarDay(true);});
 
   (()=>{const sel=document.getElementById('asc-select');if(!sel)return;sel.replaceChildren();const z0=document.createElement('option');z0.value='';z0.textContent='选择上升';sel.add(z0);ZODIAC.forEach(z=>{const o=document.createElement('option');o.value=z[0];o.textContent=z[1];sel.add(o);});if(state.ascendant&&ZODIAC.some(z=>z[0]===state.ascendant))sel.value=state.ascendant;sel.addEventListener('change',()=>{if(sel.value)state.ascendant=sel.value;else delete state.ascendant;save();renderChart();renderHouse();drawMiniChart();renderPlans();});})();
   PawStorage.current = () => state;
