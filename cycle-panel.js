@@ -7,33 +7,29 @@
     period: {
       label: '月经期',
       info: '雌激素和孕酮水平下降后，子宫内膜脱落并出血，通常持续 2–7 天。圆环使用实录起止日。',
-      feelings: '有些人会腹部痉挛、疲倦或想多休息，情绪也可能随身体不适起伏。',
       advice: ['均衡进餐，搭配豆类或深绿叶菜。', '舒服时散步或轻柔拉伸。', '留足睡眠时间。', '不适时给日程留一点余地。']
     },
     follicular: {
       label: '卵泡期',
       info: '卵泡继续发育，雌激素逐渐升高，子宫内膜重新增厚。圆环从实际经期结束后显示这一阶段。',
-      feelings: '出血结束后，有些人的不适减轻、精力或心情回稳，也可能感受不到明显变化。',
       advice: ['按饥饱感调整三餐。', '选择体力允许的活动。', '尽量规律起床。', '留意今天的感受。']
     },
     ovulation: {
       label: '排卵期',
       info: '黄体生成素（LH）升高后，卵巢可能释放卵子。圆环标出预计排卵日，易孕窗口涵盖更长的一段日期。',
-      feelings: '分泌物有时会更清滑，少数人会短暂下腹不适。精力和情绪可能与平时相同。',
       advice: ['均衡饮食，及时补水。', '按舒适度选择运动。', '维持平常的作息。', '有感受时可以简单记下。']
     },
     luteal: {
       label: '黄体期',
       info: '排卵后形成的黄体会分泌孕酮，基础体温有时略升。没有怀孕时，激素水平在下一次月经前下降。',
-      feelings: '临近经期时，有些人会腹胀、乳房胀痛、疲倦或更敏感，也有人没有明显变化。',
       advice: ['饮食均衡，腹胀时可尝试少量多餐。', '散步或做其他舒适的活动。', '睡前放松，留足睡眠时间。', '可试试慢呼吸，或和信任的人聊聊。']
     }
   };
   const general = {
-    feelings: '按实际感受记录今天的身体、精力和心情。',
     advice: ['均衡饮食，及时补水。', '按今天的体力活动。', '留足休息时间。', '留意自己的感受。']
   };
-  const fields = {symptoms: '症状', moods: '心情', mucus: '分泌物'};
+  const fields = {symptoms: '症状', moods: '细分心情', mucus: '分泌物', bodyFeeling: '身体感受', energy: '精力',
+    sharedMood: '心情等级'};
   const windows = {period: '实际经期', before: '实录经期前 5 天'};
 
   function append(parent, tag, text) {
@@ -159,8 +155,8 @@
       ' 个有' + fields[pattern.key] + '记录的周期）';
   }
 
-  function renderDetails(summary, data, now, format) {
-    const lines = data ? signalLines(summary, data.entries[now] || {}, now, format) : [];
+  function renderDetails(summary, data, now, format, sharedMood) {
+    const lines = data ? signalLines(summary, {...data.entries[now], sharedMood}, now, format) : [];
     $('analysis-lines').hidden = !lines.length;
     renderLines($('analysis-lines'), lines);
     $('pattern-details').hidden = !summary.patterns.length;
@@ -174,12 +170,11 @@
       entry.lh && '试纸' + entry.lh, entry.mucus && entry.mucus + '分泌物'].filter(Boolean).join('、');
   }
 
-  function render(summary, data, selected, now, format) {
+  function render(summary, data, selected, now, format, sharedMood) {
     const stage = model.stageFor(summary, now);
     const copy = phases[stage?.kind] || general;
     $('state-stage').hidden = !stage;
     $('state-stage').textContent = stage ? (stage.estimated ? '预计' : '实录') + copy.label : '';
-    $('state-feelings').textContent = copy.feelings;
     $('state-hormones').hidden = !stage;
     $('state-hormones').textContent = stage ? copy.info.split('。')[0] + '。' : '';
     renderList($('state-advice'), ['饮食', '运动', '睡眠', '情绪'].map((label, index) => [label, copy.advice[index]]));
@@ -188,8 +183,8 @@
     $('record-heading').textContent = selected === now ? '今日记录' : '当日记录';
     $('record-date').textContent = format(selected, selected.slice(0, 4) !== now.slice(0, 4));
     const items = !data ? [['状态', '经期数据读取失败。']] : selected > now ? [['状态', '未来日期可查看预测。']] :
-      [['身体症状', entry.symptoms?.join('、') || '未记录'], ['心情', entry.moods?.join('、') || '未记录']];
-    if (entry.note) items.push(['备注', entry.note]);
+      [['身体症状', entry.symptoms?.join('、') || '未记录']];
+    if (entry.moods?.length) items.push(['细分心情', entry.moods.join('、')]);
     renderList($('record-items'), items);
     $('quick-actions').hidden = !data || selected > now;
     const signals = summary.current?.signals;
@@ -201,7 +196,7 @@
     $('analysis-preview').hidden = !$('analysis-preview').textContent;
     $('pattern-preview').hidden = !patterns.length;
     renderLines($('personal-patterns'), patterns.slice(0, 2).map(patternText));
-    if ($('analysis-dialog').open) renderDetails(summary, data, now, format);
+    if ($('analysis-dialog').open) renderDetails(summary, data, now, format, sharedMood);
   }
 
   window.PawCyclePanel = {phases, render, renderDetails, signalText};

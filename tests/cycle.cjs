@@ -86,7 +86,7 @@ const server = http.createServer(async (req, res) => {
     await page.touchscreen.tap(box.x + box.width * (.5 + Math.sin(angle) * 96 / 260),
       box.y + box.height * (.5 - Math.cos(angle) * 96 / 260));
     assert.equal(await text('cycle-record-date'), '11月3日');
-    assert.match(await text('cycle-record-items'), /跨月记录/);
+    assert.equal(await page.locator('#cycle-state-note').inputValue(), '跨月记录');
     assert.equal(await text('cycle-ring-phase'), '预计黄体期');
     assert.equal(await page.locator('[data-marker=selected]').getAttribute('data-date'), '2026-11-03');
     await chart.locator('text[data-date="2026-10-31"]').click();
@@ -106,6 +106,7 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator('#cycle-state-advice dt:visible').count(), 4);
     await click('cycle-ring-next');
     assert(await page.locator('#cycle-signals').isHidden());
+    assert(await page.locator('#cycle-state-editor').isHidden());
     await click('cycle-ring-today');
 
     const ringPanel = page.locator('#cycle-ring');
@@ -449,8 +450,57 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await pill('sex', '有（未注明保护情况）（旧记录）').getAttribute('aria-pressed'), 'true');
     await pill('sex', '有（未注明保护情况）（旧记录）').click();
     assert.equal((await read(key)).entries['2026-11-23'].sex, undefined);
+
+    await selectDate('2026-11-24');
+    await click('cycle-state-open');
+    const stateNote = page.locator('#cycle-state-note');
+    assert.equal(await text('cycle-state-heading'), '当日状态');
+    assert.equal(await text('cycle-state-date'), '11月24日');
+    assert.equal(await stateNote.inputValue(), '旧记录');
+    await stateNote.fill('回填的状态备注');
+    const body = pill('bodyFeeling', '舒适');
+    const energy = pill('energy', '平稳');
+    const dailyMood = state => page.locator('#cycle-daily-mood [data-state="' + state + '"]');
+    await body.click();
+    await energy.click();
+    await dailyMood('happy').click();
+    const moodKey = 'paw-mood-v1';
+    const historical = (await read(moodKey)).entries[0];
+    assert.equal(historical.date, '2026-11-24');
+    assert.equal(historical.state, 'happy');
+    assert.equal(await dailyMood('happy').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual((await read(key)).entries['2026-11-24'],
+      {spotting:true, note:'回填的状态备注', bodyFeeling:'舒适', energy:'平稳'});
+    await dailyMood('neutral').click();
+    assert.deepEqual((await read(moodKey)).entries, [{...historical, state:'neutral'}]);
+    await dailyMood('neutral').click();
+    assert.deepEqual((await read(moodKey)).entries, []);
+    await body.click();
+    await energy.click();
+    assert.equal((await read(key)).entries['2026-11-24'].bodyFeeling, undefined);
+    assert.equal((await read(key)).entries['2026-11-24'].energy, undefined);
+    await click('cycle-calendar-toggle');
+    assert.equal(await page.locator('#cycle-note').inputValue(), '回填的状态备注');
+
+    await click('cycle-today');
+    await click('tab-mood');
+    await page.locator('#mood-emotions [data-state=happy]').click();
+    await page.locator('#mood-emotions [data-state=neutral]').click();
+    const before = (await read(moodKey)).entries;
+    await click('tab-cycle');
+    await click('cycle-ring-toggle');
+    assert.equal(await dailyMood('neutral').getAttribute('aria-pressed'), 'true');
+    await dailyMood('excited').click();
+    assert.deepEqual((await read(moodKey)).entries, [before[0], {...before[1], state:'excited'}]);
+    await click('tab-mood');
+    assert.deepEqual(await page.locator('#mood-recent-list strong').allTextContents(), ['过度兴奋', '开心']);
+    await click('tab-cycle');
+    await dailyMood('excited').click();
+    assert.deepEqual((await read(moodKey)).entries, [before[0]]);
+    assert.equal(await dailyMood('happy').getAttribute('aria-pressed'), 'true');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log('PASS cycle ring, responsive layout, theme tokens, date links, calendar, records, history, and offline backups');
+    console.log('PASS cycle layouts, calendar, backups, offline state editing, and two-way mood synchronization');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

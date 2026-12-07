@@ -24,6 +24,10 @@
     lh: ['阴性', '阳性', '不确定'],
     mucus: ['干燥', '黏稠', '乳霜状', '水样', '蛋清样']
   };
+  const stateChoices = {
+    bodyFeeling: ['舒适', '一般', '不适'],
+    energy: ['偏低', '平稳', '充沛']
+  };
   const temperatureLimits = {min: 34, max: 43};
   const accepts = (key, value) =>
     choices[key].includes(value) || aliases[key]?.has(value) || legacyChoices[key]?.includes(value);
@@ -61,6 +65,7 @@
         (entry.symptoms !== undefined && (!Array.isArray(entry.symptoms) || entry.symptoms.some(value => !accepts('symptoms', value)))) ||
         (entry.moods !== undefined && (!Array.isArray(entry.moods) || entry.moods.some(value => !accepts('moods', value)))) ||
         (entry.bedtime !== undefined && !choices.bedtime.includes(entry.bedtime)) ||
+        Object.entries(stateChoices).some(([key, options]) => entry[key] !== undefined && !options.includes(entry[key])) ||
         (entry.lh !== undefined && !signalChoices.lh.includes(entry.lh)) ||
         (entry.mucus !== undefined && !signalChoices.mucus.includes(entry.mucus)) ||
         (entry.temperature !== undefined && (!Number.isFinite(entry.temperature) ||
@@ -179,7 +184,7 @@
     }
     const patterns = [];
     for (const [window, windows] of Object.entries(groups)) {
-      for (const key of ['symptoms', 'moods', 'mucus']) {
+      for (const key of ['symptoms', 'moods', 'mucus', ...Object.keys(stateChoices), 'sharedMood']) {
         const counts = new Map();
         let recorded = 0;
         for (const rows of windows) {
@@ -194,10 +199,12 @@
     return patterns;
   }
 
-  function summarize(data, now) {
+  function summarize(data, now, dailyMoods = new Map()) {
     const periods = data.periods.filter(period => period.start <= now)
       .map(period => period.end > now ? {...period, end: null} : period);
-    const days = Object.entries(data.entries).filter(([date]) => date <= now).sort(([a], [b]) => a.localeCompare(b));
+    const entries = new Map(Object.entries(data.entries));
+    for (const [date, label] of dailyMoods) entries.set(date, {...entries.get(date), sharedMood: label});
+    const days = [...entries].filter(([date]) => date <= now).sort(([a], [b]) => a.localeCompare(b));
     const durations = [];
     const intervals = [];
     const lutealSamples = [];
@@ -306,6 +313,6 @@
     return {start, end: lastDay, length: duration(start, lastDay), phases};
   }
 
-  window.PawCycleData = {KEY, choices, legacyChoices, signalChoices, temperatureLimits, daysBetween, shift, today,
+  window.PawCycleData = {KEY, choices, legacyChoices, signalChoices, stateChoices, temperatureLimits, daysBetween, shift, today,
     validDate, empty, validate, read, save, duration, summarize, cycleFor, phase, ringFor, stageFor, predictionHistory};
 })();

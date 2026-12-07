@@ -5,6 +5,7 @@
   const PREVIOUS = KEY + ':previous';
   const ORIGINAL = KEY + ':before-pwa';
   const cycle = window.PawCycleData;
+  const mood = window.PawMoodData;
   let baseline, blocked = false;
   const status = message => {
     const node = document.getElementById('save-status');
@@ -119,40 +120,57 @@
   document.getElementById('backup-all').onclick = () => {
     try {
       const raw = localStorage.getItem(KEY);
-      let cycleData, cycleRaw;
+      let cycleData, cycleRaw, moodData, moodRaw;
+      const warnings = [];
       try { cycleData = cycle.read().data; }
       catch (_) {
         cycleRaw = localStorage.getItem(cycle.KEY);
-        document.getElementById('backup-status').textContent = '经期数据异常，已将原始内容保留在备份中。';
+        warnings.push('经期');
       }
+      try { moodData = mood.read().data; }
+      catch (_) {
+        moodRaw = localStorage.getItem(mood.KEY);
+        warnings.push('心情');
+      }
+      document.getElementById('backup-status').textContent = warnings.length
+        ? warnings.join('、') + '数据异常，已将原始内容保留在备份中。' : '';
       download(JSON.stringify({format:'paw-full-backup', version:2, exportedAt:new Date().toISOString(),
         data:api.current ? api.current() : (raw ? JSON.parse(raw) : {}),
-        cycle:cycleData, cycleRaw, savedRaw:raw}, null, 2), 'Paw-完整备份.json');
+        cycle:cycleData, cycleRaw, mood:moodData, moodRaw, savedRaw:raw}, null, 2), 'Paw-完整备份.json');
     } catch (_) {
       // Even malformed JSON must remain recoverable without replacing it.
       try {
-        download(JSON.stringify({savedRaw:localStorage.getItem(KEY), cycleRaw:localStorage.getItem(cycle.KEY)}, null, 2), 'Paw-原始数据.json');
+        download(JSON.stringify({savedRaw:localStorage.getItem(KEY), cycleRaw:localStorage.getItem(cycle.KEY),
+          moodRaw:localStorage.getItem(mood.KEY)}, null, 2), 'Paw-原始数据.json');
       }
       catch (_) { status('浏览器禁止读取存储，请恢复存储权限后再试。'); }
     }
   };
-  function restore(data, cycleData) {
+  function restore(data, cycleData, moodData) {
     validate(data);
-    const withCycle = cycleData !== undefined;
-    const scope = withCycle ? '日运、日程、打卡和经期记录' : '日运、日程和打卡记录';
-    if (!confirm('恢复将替换当前设备的' + scope + '。请先导出完整备份。确定恢复？')) return;
+    const scope = ['日运', '日程', '打卡'];
+    if (cycleData !== undefined) scope.push('经期');
+    if (moodData !== undefined) scope.push('心情');
+    if (!confirm('恢复将替换当前设备的' + scope.join('、') + '记录。请先导出完整备份。确定恢复？')) return;
     const previous = localStorage.getItem(KEY);
-    const previousCycle = withCycle ? localStorage.getItem(cycle.KEY) : null;
-    const nextCycle = withCycle ? JSON.stringify(cycleData) : null;
-    const updateCycle = withCycle && nextCycle !== previousCycle;
+    const changes = [];
     if (previous !== null) localStorage.setItem(PREVIOUS, previous);
-    if (updateCycle) localStorage.setItem(cycle.KEY, nextCycle);
     try {
+      for (const [key, value] of [[cycle.KEY, cycleData], [mood.KEY, moodData]]) {
+        if (value === undefined) continue;
+        const before = localStorage.getItem(key);
+        const after = JSON.stringify(value);
+        if (before === after) continue;
+        localStorage.setItem(key, after);
+        changes.push({key, before, after});
+      }
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch (error) {
-      if (updateCycle && localStorage.getItem(cycle.KEY) === nextCycle) {
-        if (previousCycle === null) localStorage.removeItem(cycle.KEY);
-        else localStorage.setItem(cycle.KEY, previousCycle);
+      // Free up the space used by new data first if a later write hit the quota.
+      const rollback = changes.reverse().filter(({key, after}) => localStorage.getItem(key) === after);
+      for (const {key} of rollback) localStorage.removeItem(key);
+      for (const {key, before} of rollback) {
+        if (before !== null) localStorage.setItem(key, before);
       }
       throw error;
     }
@@ -163,7 +181,9 @@
       const file = event.target.files[0]; if (!file) return;
       const backup = JSON.parse(await file.text());
       if (backup.format !== 'paw-full-backup' || ![1, 2].includes(backup.version) || !backup.data?.days) throw Error('请选择 Paw 完整备份，日期范围导出不能恢复全部数据');
-      restore(backup.data, backup.version === 2 ? cycle.validate(backup.cycle) : undefined);
+      const cycleData = backup.version === 2 && backup.cycle !== undefined ? cycle.validate(backup.cycle) : undefined;
+      const moodData = backup.mood === undefined ? undefined : mood.validate(backup.mood);
+      restore(backup.data, cycleData, moodData);
     } catch (error) { document.getElementById('backup-status').textContent = '未恢复：' + error.message; }
     event.target.value = '';
   };

@@ -42,6 +42,21 @@ assert.equal(earlySummary.cycles[2].lutealOffset, null, 'replay excludes signals
 const recurring = earlySummary.patterns.find(pattern => pattern.item === '腹胀');
 assert.equal(recurring.count, 3, 'two days in one cycle count once');
 assert.equal(recurring.recorded, 3, 'missing days do not count as symptom absence');
+const dailyMoods = new Map();
+for (const start of starts.slice(0, 2)) {
+  const date = shift(start, 27);
+  entries[date] = {...entries[date], bodyFeeling: '不适', energy: '偏低', note: '休息了一会儿'};
+  dailyMoods.set(date, '开心');
+}
+const withState = summarize(data, early, dailyMoods);
+assert.equal(withState.forecast.start, earlySummary.forecast.start);
+assert.equal(withState.current.ovulation.day, earlySummary.current.ovulation.day);
+for (const [key, item] of [['bodyFeeling', '不适'], ['energy', '偏低'], ['sharedMood', '开心']]) {
+  const pattern = withState.patterns.find(pattern => pattern.key === key);
+  assert.equal(pattern.item, item);
+  assert.equal(pattern.count, 2);
+  assert.equal(pattern.recorded, 2);
+}
 
 const first = predictionHistory(undefined, earlySummary, early);
 assert.equal(first[current].createdOn, early);

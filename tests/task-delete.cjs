@@ -25,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
     const url=`http://127.0.0.1:${server.address().port}/`;
     await page.clock.setFixedTime(new Date('2026-09-03T12:00:00'));
     await page.goto(url);
-    await page.locator('#tab-tasks').click();
+    await page.locator('#plan-log').click();
     await page.locator('#chart .chart-sect').nth(5).click();
     const del=page.getByRole('button',{name:'删除任务：待删除任务',exact:true});
     await del.waitFor();
@@ -40,7 +40,7 @@ const server=http.createServer(async(req,res)=>{
     assert.equal(saved.plans.length,0);
     assert.deepEqual(saved.checklog['2026-09-01'],['p1']);
     await page.reload();
-    await page.locator('#tab-tasks').click();
+    await page.locator('#plan-log').click();
     await page.locator('#chart .chart-sect').nth(5).click();
     assert.equal(await del.count(),0,'task stays deleted after reload');
     assert.equal(await page.getByRole('button',{name:'删除任务：保留任务',exact:true}).count(),1);
@@ -74,7 +74,7 @@ async function checkHistory(browser,url){
   const run=page.locator('.plan-row').first();
   await page.clock.setFixedTime(new Date('2026-09-03T23:58:00'));
   await page.goto(url);
-  await page.click('#tab-tasks');
+  await page.click('#plan-log');
   await day(1).click();
   assert.deepEqual(await rows(),['✓ 跑步','✓ 跑步','✓ 跳绳','✓ 名称未记录（ID 123）']);
   assert.deepEqual(await read(),legacy,'viewing history does not write back');
@@ -98,7 +98,7 @@ async function checkHistory(browser,url){
   await page.click('.plan-del');
   await page.click('#plans-save');
   await page.reload();
-  await page.click('#tab-tasks');
+  await page.click('#plan-log');
   await page.locator('#chart .chart-sect').nth(5).click();
   assert.equal(await page.locator('.task-row').filter({hasText:'爬山'}).locator('.task-count').textContent(),'打卡 4 次','count each date once across plan IDs');
   assert.deepEqual(await rows(),['✓ 爬山']);

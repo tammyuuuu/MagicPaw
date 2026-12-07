@@ -167,7 +167,19 @@
   font-size: 13px;
 }
 .cycle-stage-context { color: var(--cycle-muted); font-size: 12px; }
-.cycle-advice { margin-top: 5px; }
+.cycle-state-editor { display: grid; gap: 9px; }
+.cycle-state-line { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 5px; }
+.cycle-state-line > span, .cycle-state-mood-heading > span, .cycle-state-note { color: var(--title); }
+.cycle-state-editor .cycle-signal-options button:not([aria-pressed=true]) {
+  background: color-mix(in srgb, var(--active) 8%, Canvas);
+}
+.cycle-state-mood { grid-template-columns: minmax(0, 1fr); }
+.cycle-state-mood-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+#cycle-daily-mood { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#cycle-daily-mood .mood-pick[aria-pressed=true] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--active) 55%, var(--cycle-pink));
+}
+.cycle-state-note textarea { display: block; width: 100%; margin-top: 4px; resize: vertical; background: Canvas; font-size: 16px; }
 .cycle-dashboard-list {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

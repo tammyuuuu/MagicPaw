@@ -2,7 +2,8 @@
   'use strict';
 
   const model = window.PawCycleData;
-  const {choices, legacyChoices, signalChoices, temperatureLimits, daysBetween, shift, today, duration, cycleFor, phase} = model;
+  const mood = window.PawMoodData;
+  const {choices, legacyChoices, signalChoices, stateChoices, temperatureLimits, daysBetween, shift, today, duration, cycleFor, phase} = model;
   const panel = window.PawCyclePanel;
   const ringPhases = panel.phases;
   const $ = name => document.getElementById('cycle-' + name);
@@ -35,6 +36,7 @@
   let view = readView();
   let ring, openPhase;
   let now, storage, summary, spottingDates;
+  let dailyMoods;
   const spottingLabel = '淋漓 / 点滴出血';
   const choiceFields = Object.keys(choices);
   const multiChoiceFields = new Set(['symptoms', 'moods']);
@@ -152,6 +154,9 @@
       entry?.spotting && spottingLabel, ...fields.map(key => recordLabels[entryFields.indexOf(key)])].filter(Boolean).join('，'));
     if (signalFields.some(key => entry?.[key] !== undefined)) {
       button.setAttribute('aria-label', button.getAttribute('aria-label') + '，身体信号');
+    }
+    if (entry?.bodyFeeling || entry?.energy || dailyMoods?.has(date)) {
+      button.setAttribute('aria-label', button.getAttribute('aria-label') + '，当日状态');
     }
     button.setAttribute('aria-pressed', String(date === selected));
     if (isToday) button.setAttribute('aria-current', 'date');
@@ -353,6 +358,34 @@
     }
   }
 
+  function renderStateEditor() {
+    const current = selected === now;
+    $('state-heading').textContent = current ? '今日状态' : '当日状态';
+    $('state-date').textContent = format(selected, selected.slice(0, 4) !== now.slice(0, 4));
+    $('daily-mood-label').textContent = current ? '今日心情' : '当日心情';
+    const editable = !!storage && selected <= now;
+    $('state-editor').hidden = !editable;
+    notify('state-hint', !storage ? '经期数据读取失败。' : !editable ? '到这一天后可填写状态。' : '');
+    if (!editable) return;
+    const entry = storage.data.entries[selected] || {};
+    const note = $('state-note');
+    if (note.value !== (entry.note || '')) note.value = entry.note || '';
+    for (const key of Object.keys(stateChoices)) {
+      for (const button of $(key).children) button.setAttribute('aria-pressed', String(button.value === entry[key]));
+    }
+    const state = dailyMoods?.get(selected)?.state;
+    $('mood-hint').textContent = dailyMoods ? '同步心情页当天最新一条' : '心情数据读取失败';
+    for (const button of $('daily-mood').children) {
+      button.disabled = !dailyMoods;
+      button.setAttribute('aria-pressed', String(button.dataset.state === state));
+    }
+  }
+
+  const todayMood = () => {
+    const entry = dailyMoods?.get(now);
+    return entry && mood.stateText(entry.state);
+  };
+
   function renderForecast() {
     const estimates = $('estimates');
     estimates.replaceChildren();
@@ -458,15 +491,17 @@
 
   function render() {
     const date = today();
-    if (selected === now && date !== now && ![$('note'), $('temperature')].includes(document.activeElement)) {
+    if (selected === now && date !== now && ![$('note'), $('state-note'), $('temperature')].includes(document.activeElement)) {
       selected = date;
       expanded.clear();
     }
     now = date;
     const wasUnreadable = storage === null;
     try { storage = model.read(); } catch (_) { storage = null; }
+    try { dailyMoods = mood.latestByDate(mood.read().data.entries); } catch (_) { dailyMoods = null; }
     if (wasUnreadable && storage) notify('save-status');
-    summary = model.summarize(storage?.data || model.empty(), now);
+    const moodLabels = new Map(Array.from(dailyMoods || [], ([date, entry]) => [date, mood.stateText(entry.state)]));
+    summary = model.summarize(storage?.data || model.empty(), now, moodLabels);
     notify('model-status');
     if (storage) {
       const data = withPredictionHistory(storage.data, summary);
@@ -495,7 +530,8 @@
     $('calendar-toggle').setAttribute('aria-pressed', String(view === 'calendar'));
     if (view === 'ring') {
       renderRing();
-      panel.render(summary, storage?.data, selected, now, format);
+      panel.render(summary, storage?.data, selected, now, format, todayMood());
+      renderStateEditor();
       renderSignals();
       return;
     }
@@ -579,6 +615,35 @@
   }
 
   $('spotting').onchange = ({target}) => updateEntry('spotting', target.checked);
+  for (const [key, values] of Object.entries(stateChoices)) {
+    for (const value of values) {
+      const button = make('button', value);
+      button.type = 'button';
+      button.value = value;
+      button.onclick = () => updateEntry(key, storage?.data.entries[selected]?.[key] === value ? null : value);
+      $(key).append(button);
+    }
+  }
+  for (const state of mood.states) {
+    const button = make('button', '', 'mood-pick');
+    button.type = 'button';
+    button.dataset.state = state.id;
+    button.append(mood.symbolNode(state.id), make('span', state.label));
+    button.onclick = () => {
+      if (!storage || !dailyMoods || selected > today()) return;
+      const current = dailyMoods.get(selected);
+      if (current?.state === state.id && current.note &&
+        !window.confirm('这条心情附有备注。取消选择会同时移除这条记录和备注，确定取消？')) return;
+      try {
+        mood.toggleDayMood(selected, state.id, current);
+        render();
+      } catch (error) {
+        render();
+        notify('state-hint', '心情未保存。' + error.message);
+      }
+    };
+    $('daily-mood').append(button);
+  }
   Object.assign($('temperature'), temperatureLimits);
   $('temperature').onchange = ({target}) => {
     if (target.reportValidity()) updateEntry('temperature', target.value ? target.valueAsNumber : null);
@@ -608,10 +673,12 @@
     };
   }
   // Wait for committed IME text so rendering never interrupts an active composition.
-  $('note').oninput = event => {
-    if (!event.isComposing) updateEntry('note', event.target.value);
-  };
-  $('note').oncompositionend = event => updateEntry('note', event.target.value);
+  for (const input of [$('note'), $('state-note')]) {
+    input.oninput = event => {
+      if (!event.isComposing) updateEntry('note', event.target.value);
+    };
+    input.oncompositionend = event => updateEntry('note', event.target.value);
+  }
   for (const key of choiceFields) {
     const values = [...choices[key], ...(legacyChoices[key] || [])];
     for (const [index, value] of values.entries()) {
@@ -687,7 +754,7 @@
   $('ring-toggle').onclick = () => showView('ring');
   $('calendar-toggle').onclick = () => showView('calendar');
   $('analysis-open').onclick = () => {
-    panel.renderDetails(summary, storage?.data, now, format);
+    panel.renderDetails(summary, storage?.data, now, format, todayMood());
     $('analysis-dialog').showModal();
   };
   $('signal-open').onclick = () => {
@@ -695,10 +762,15 @@
     $('signals-heading').focus({preventScroll: true});
     $('signals-heading').scrollIntoView({block: 'center'});
   };
+  $('state-open').onclick = () => {
+    showView('ring');
+    $('state-heading').focus({preventScroll: true});
+    $('state-heading').scrollIntoView({block: 'center'});
+  };
   $('quick-actions').onclick = event => {
     const key = event.target.closest('button')?.dataset.record;
     if (!key || !storage || selected > now) return;
-    if (key === 'symptoms' || key === 'moods') expanded.add(key);
+    if (key === 'symptoms') expanded.add(key);
     showView('calendar');
     const target = key === 'all' ? $('day-title') : fieldPanel(key).querySelector('button:not([hidden])');
     target.focus({preventScroll: true});
@@ -712,7 +784,7 @@
   $('next').onclick = () => changeDate(pageDate(1));
   const visible = () => !document.getElementById('cycle').hidden;
   window.addEventListener('storage', event => {
-    if ((event.key === model.KEY || event.key === null) && visible()) render();
+    if ((event.key === model.KEY || event.key === mood.KEY || event.key === null) && visible()) render();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && visible() && now !== today()) render();
