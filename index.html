@@ -240,8 +240,8 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
       <button type="button" class="cycle-pill" id="cycle-history-open">历史周期 <span aria-hidden="true">›</span></button>
     </div>
     <div class="cycle-view-switch" role="group" aria-label="经期视图">
-      <button type="button" id="cycle-ring-toggle" aria-controls="cycle-ring" aria-pressed="true">周期圆环</button>
-      <button type="button" id="cycle-calendar-toggle" aria-controls="cycle-calendar-view" aria-pressed="false">日历</button>
+      <button type="button" id="cycle-ring-toggle" aria-controls="cycle-ring cycle-dashboard" aria-pressed="true">周期圆环</button>
+      <button type="button" id="cycle-calendar-toggle" aria-controls="cycle-calendar-view cycle-calendar-content" aria-pressed="false">日历</button>
     </div>
     <div class="cycle-layout">
       <div class="cycle-panel cycle-ring" id="cycle-ring">
@@ -269,6 +269,48 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
           <p id="cycle-ring-hint" class="cycle-muted"></p>
         </div>
       </div>
+      <div class="cycle-side" id="cycle-dashboard">
+        <section class="cycle-panel cycle-dashboard-card" aria-labelledby="cycle-state-heading">
+          <div class="cycle-card-heading">
+            <h3 id="cycle-state-heading">今日状态</h3>
+            <span id="cycle-state-stage"></span>
+          </div>
+          <p id="cycle-state-feelings"></p>
+          <details>
+            <summary>认识当前阶段</summary>
+            <p id="cycle-state-hormones"></p>
+          </details>
+          <details>
+            <summary>今日建议</summary>
+            <dl class="cycle-dashboard-list" id="cycle-state-advice"></dl>
+          </details>
+        </section>
+        <section class="cycle-panel cycle-dashboard-card" aria-labelledby="cycle-record-heading">
+          <div class="cycle-card-heading">
+            <h3 id="cycle-record-heading" tabindex="-1">今日记录</h3>
+            <span id="cycle-record-date"></span>
+          </div>
+          <dl class="cycle-dashboard-list" id="cycle-record-items"></dl>
+          <div class="cycle-quick-actions" id="cycle-quick-actions">
+            <button type="button" data-record="symptoms">记症状</button>
+            <button type="button" data-record="moods">记心情</button>
+            <button type="button" data-record="signals">记身体信号</button>
+            <button type="button" data-record="all">完整记录</button>
+          </div>
+        </section>
+        <section class="cycle-panel cycle-dashboard-card" aria-labelledby="cycle-analysis-heading">
+          <h3 id="cycle-analysis-heading">周期分析</h3>
+          <ul class="cycle-analysis-lines" id="cycle-analysis-lines"></ul>
+          <details>
+            <summary>个人规律</summary>
+            <ul class="cycle-analysis-lines" id="cycle-personal-patterns"></ul>
+          </details>
+          <details>
+            <summary>预测记录与回测</summary>
+            <div id="cycle-prediction-report"></div>
+          </details>
+        </section>
+      </div>
       <div class="cycle-panel cycle-visual" id="cycle-calendar-view" hidden>
         <div class="cycle-date-row">
           <div class="cycle-pager">
@@ -288,7 +330,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
           <span><i class="cycle-spotting-key"></i>淋漓 / 点滴出血</span>
         </div>
       </div>
-      <div class="cycle-side">
+      <div class="cycle-side" id="cycle-calendar-content" hidden>
         <div class="cycle-panel cycle-daily">
           <p class="cycle-kicker" id="cycle-day-title" tabindex="-1"></p>
           <h3 id="cycle-status" aria-live="polite"></h3>
@@ -318,6 +360,16 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
               <div id="cycle-bedtime" hidden class="cycle-field cycle-options cycle-flow-options" role="group" aria-label="入睡时间"></div>
             <label class="cycle-record-row cycle-switch-row"><span>备注</span><input type="checkbox" role="switch" id="cycle-note-switch" aria-controls="cycle-note-field"></label>
               <div id="cycle-note-field" hidden class="cycle-field"><textarea id="cycle-note" aria-label="备注" rows="3" maxlength="2000"></textarea></div>
+            <details class="cycle-signals" id="cycle-signals">
+              <summary>身体信号 <span>选填</span></summary>
+              <div class="cycle-signal-fields">
+                <label>基础体温（°C）<input type="number" id="cycle-temperature" inputmode="decimal" step="0.01"
+                  aria-describedby="cycle-temperature-tip" placeholder="例如 36.45"></label>
+                <label>排卵试纸<select id="cycle-lh"><option value="">未记录</option></select></label>
+                <label>分泌物<select id="cycle-mucus"><option value="">未记录</option></select></label>
+              </div>
+              <p id="cycle-temperature-tip" class="cycle-muted">请记录晨起活动前测得的体温。发热、睡眠中断或测量条件不同的读数可以留空。</p>
+            </details>
           </div>
           <p id="cycle-save-status" class="cycle-muted" role="status" hidden></p>
         </div>
@@ -328,6 +380,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
         </div>
       </div>
     </div>
+    <p id="cycle-model-status" class="cycle-muted" role="status" hidden></p>
   </div>
   <div id="cycle-history" hidden>
     <div class="cycle-heading">
@@ -367,7 +420,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
 
 <div id="pwa-update" hidden style="position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px;background:#fff2d9;z-index:30;text-align:center;font-size:13px">新版已就绪，完成当前编辑后 <button class="text-button" id="pwa-reload">更新</button></div>
 <div id="save-status" role="status" hidden></div>
-<script src="cycle-data.js"></script><script src="storage.js"></script><script src="cycle.js"></script><script src="sleep.js"></script>
+<script src="cycle-data.js"></script><script src="cycle-panel.js"></script><script src="storage.js"></script><script src="cycle.js"></script><script src="sleep.js"></script>
 <script src="tarot_data.js"></script>
 <script src="tarot_daily_content.js"></script>
 <script src="tarot_minor_daily_content.js"></script>

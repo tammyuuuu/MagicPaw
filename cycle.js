@@ -2,7 +2,9 @@
   'use strict';
 
   const model = window.PawCycleData;
-  const {choices, legacyChoices, daysBetween, shift, today, duration, cycleFor, phase} = model;
+  const {choices, legacyChoices, signalChoices, temperatureLimits, daysBetween, shift, today, duration, cycleFor, phase} = model;
+  const panel = window.PawCyclePanel;
+  const ringPhases = panel.phases;
   const $ = name => document.getElementById('cycle-' + name);
   const make = (tag, text, className) => {
     const element = document.createElement(tag);
@@ -17,12 +19,6 @@
   const rangeText = ({start, end}) => start === end ? format(start) : format(start) + ' – ' + format(end, start.slice(0, 4) !== end.slice(0, 4));
   const phaseLabels = {
     period: '实际经期', forecast: '预测经期', ovulation: '预计易孕窗口', 'ovulation-day': '预计排卵日'
-  };
-  const ringPhases = {
-    period: {label: '月经期', info: '子宫内膜脱落并出血，通常持续 2–7 天。圆环使用你记录的起止日。'},
-    follicular: {label: '卵泡期', info: '图中显示经期结束到预计排卵前的日子。这段时间卵泡继续发育，子宫内膜逐渐增厚。'},
-    ovulation: {label: '排卵期', info: '卵巢释放卵子。圆环用预计排卵日表示这一阶段，易孕窗口还涵盖排卵日前后的日期。'},
-    luteal: {label: '黄体期', info: '排卵后形成黄体，并分泌孕酮。若未怀孕，激素水平随后下降，进入下一次月经期。'}
   };
   const viewKey = 'paw-cycle-view';
   const ringCenter = 130;
@@ -43,6 +39,7 @@
   const choiceFields = Object.keys(choices);
   const multiChoiceFields = new Set(['symptoms', 'moods']);
   const entryFields = [...choiceFields, 'note'];
+  const signalFields = ['temperature', ...Object.keys(signalChoices)];
   const expanded = new Set();
   const fieldPanel = key => $(key === 'note' ? 'note-field' : key);
   const recordIcons = {
@@ -136,7 +133,7 @@
     notify('save-status');
     render();
     if (focusDay) {
-      const target = view === 'calendar' ? $('grid').querySelector('[aria-pressed=true]') : $('day-title');
+      const target = view === 'calendar' ? $('grid').querySelector('[aria-pressed=true]') : $('record-heading');
       target?.focus({preventScroll:true});
     }
   }
@@ -153,6 +150,9 @@
     if (entry?.spotting) button.dataset.spotting = 'true';
     button.setAttribute('aria-label', [format(date, true), isToday && '今天', phaseLabels[state],
       entry?.spotting && spottingLabel, ...fields.map(key => recordLabels[entryFields.indexOf(key)])].filter(Boolean).join('，'));
+    if (signalFields.some(key => entry?.[key] !== undefined)) {
+      button.setAttribute('aria-label', button.getAttribute('aria-label') + '，身体信号');
+    }
     button.setAttribute('aria-pressed', String(date === selected));
     if (isToday) button.setAttribute('aria-current', 'date');
     button.onclick = () => changeDate(date, true);
@@ -318,6 +318,10 @@
     $('end-hint').textContent = period ? '所选日期为最后一个经期日' : '请先在开始日打开经期开始开关';
     const entry = storage.data.entries[selected] || {};
     $('spotting').checked = !!entry.spotting;
+    for (const key of signalFields) {
+      const value = String(entry[key] ?? '');
+      if ($(key).value !== value) $(key).value = value;
+    }
     for (const key of entryFields) {
       const value = entry[key];
       const open = !!value?.length || expanded.has(key);
@@ -440,7 +444,7 @@
 
   function render() {
     const date = today();
-    if (selected === now && date !== now && document.activeElement !== $('note')) {
+    if (selected === now && date !== now && ![$('note'), $('temperature')].includes(document.activeElement)) {
       selected = date;
       expanded.clear();
     }
@@ -449,6 +453,19 @@
     try { storage = model.read(); } catch (_) { storage = null; }
     if (wasUnreadable && storage) notify('save-status');
     summary = model.summarize(storage?.data || model.empty(), now);
+    notify('model-status');
+    if (storage) {
+      const data = withPredictionHistory(storage.data, summary);
+      if (data !== storage.data) {
+        try {
+          // Opening the page may save a prediction, while preserving legacy entries as imported.
+          const original = storage.raw ? JSON.parse(storage.raw) : storage.data;
+          storage = {data, raw: model.save({...original, predictions: data.predictions}, storage.raw)};
+        } catch (error) {
+          notify('model-status', '预测历史未保存。' + error.message);
+        }
+      }
+    }
     spottingDates = Object.keys(storage?.data.entries || {}).filter(date => date <= now && storage.data.entries[date].spotting).sort();
     $('main').hidden = screen !== 'main';
     $('history').hidden = screen !== 'history';
@@ -457,9 +474,16 @@
       return;
     }
     $('ring').hidden = view !== 'ring';
+    $('dashboard').hidden = view !== 'ring';
     $('calendar-view').hidden = view !== 'calendar';
+    $('calendar-content').hidden = view !== 'calendar';
     $('ring-toggle').setAttribute('aria-pressed', String(view === 'ring'));
     $('calendar-toggle').setAttribute('aria-pressed', String(view === 'calendar'));
+    if (view === 'ring') {
+      renderRing();
+      panel.render(summary, storage?.data, selected, now, format);
+      return;
+    }
     const cycle = cycleFor(summary, selected);
     const state = phase(summary, selected);
     const elapsed = cycle && duration(cycle.start, selected);
@@ -479,12 +503,9 @@
       if (state) detail += ' · ' + spottingLabel;
       else status = spottingLabel;
     }
-    if (view === 'ring') renderRing();
-    else {
-      $('prev').disabled = !model.validDate(pageDate(-1));
-      $('next').disabled = !model.validDate(pageDate(1));
-      renderCalendar();
-    }
+    $('prev').disabled = !model.validDate(pageDate(-1));
+    $('next').disabled = !model.validDate(pageDate(1));
+    renderCalendar();
     renderDaily(cycle, status, detail);
     renderForecast();
     if (!storage) notify('save-status', '经期数据读取失败，请从完整备份恢复。');
@@ -497,9 +518,14 @@
     window.scrollTo({top: 0});
   }
 
+  function withPredictionHistory(data, analysis) {
+    const predictions = model.predictionHistory(data.predictions, analysis, now);
+    return predictions === data.predictions ? data : {...data, predictions};
+  }
+
   function persist(data) {
     try {
-      model.save(data, storage.raw);
+      model.save(withPredictionHistory(data, model.summarize(data, now)), storage.raw);
       notify('save-status');
       render();
     } catch (error) {
@@ -538,6 +564,16 @@
   }
 
   $('spotting').onchange = ({target}) => updateEntry('spotting', target.checked);
+  Object.assign($('temperature'), temperatureLimits);
+  for (const [key, values] of Object.entries(signalChoices)) {
+    for (const value of values) $(key).append(new Option(value, value));
+  }
+  for (const key of signalFields) {
+    $(key).onchange = ({target}) => {
+      if (!target.reportValidity()) return;
+      updateEntry(key, key === 'temperature' && target.value ? target.valueAsNumber : target.value);
+    };
+  }
   for (const key of entryFields) {
     $(key + '-switch').onchange = ({target}) => {
       if (target.checked) {
@@ -628,6 +664,17 @@
   $('ring-today').onclick = () => changeDate(today());
   $('ring-toggle').onclick = () => showView('ring');
   $('calendar-toggle').onclick = () => showView('calendar');
+  $('quick-actions').onclick = event => {
+    const key = event.target.closest('button')?.dataset.record;
+    if (!key || !storage || selected > now) return;
+    if (key === 'symptoms' || key === 'moods') expanded.add(key);
+    showView('calendar');
+    if (key === 'signals') $('signals').open = true;
+    const target = key === 'signals' ? $('temperature') :
+      key === 'all' ? $('day-title') : fieldPanel(key).querySelector('button:not([hidden])');
+    target.focus({preventScroll: true});
+    target.scrollIntoView({block: 'center'});
+  };
   $('history-open').onclick = () => { show('history'); $('history-back').focus(); };
   $('history-back').onclick = () => { show('main'); $('history-open').focus(); };
   $('history-add').onclick = () => openHistoryDate(selected <= now ? selected : now);
