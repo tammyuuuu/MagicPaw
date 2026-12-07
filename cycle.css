@@ -161,18 +161,13 @@
   padding: 2px 7px;
   background: color-mix(in srgb, var(--active) 13%, Canvas);
 }
-.cycle-dashboard-card details, .cycle-signals {
-  border-top: 1px solid var(--line);
-  padding-top: 5px;
-}
-.cycle-dashboard-card summary, .cycle-signals summary {
-  width: fit-content;
+.cycle-dashboard-card h4, #cycle-analysis-dialog h4 {
+  margin: 0 0 3px;
   color: var(--title);
-  font-weight: 600;
-  cursor: pointer;
-  padding-block: 4px;
+  font-size: 13px;
 }
-.cycle-dashboard-card details > p { padding-block: 2px 4px; }
+.cycle-stage-context { color: var(--cycle-muted); font-size: 12px; }
+.cycle-advice { margin-top: 5px; }
 .cycle-dashboard-list {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -194,22 +189,68 @@
   .cycle-quick-actions button { padding-inline: 6px; }
 }
 .cycle-analysis-lines { margin: 0; padding-inline-start: 17px; overflow-wrap: anywhere; }
-#cycle-prediction-report > * + * { margin-top: 4px; }
-#cycle-prediction-report h4 { color: var(--title); font-size: 13px; margin-bottom: 0; }
-.cycle-signals { margin-top: 6px; }
-.cycle-signals summary span { color: var(--cycle-muted); font-size: 12px; font-weight: 400; }
-.cycle-signal-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 5px 0; }
-.cycle-signal-fields label { display: grid; gap: 3px; min-width: 0; font-size: 12px; color: var(--title); }
-.cycle-signal-fields :is(input, select) {
+.cycle-analysis-link { padding: 3px 0 3px 8px; white-space: nowrap; }
+#cycle-analysis-dialog {
+  width: min(calc(100% - 28px), 500px);
+  max-width: none;
+  max-height: min(86dvh, calc(100% - 28px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: Canvas;
+  color: var(--cycle-muted);
+  font-size: 13px;
+  overscroll-behavior: contain;
+}
+#cycle-analysis-dialog::backdrop { background: color-mix(in srgb, var(--ink) 22%, transparent); backdrop-filter: none; }
+#cycle-analysis-dialog > * + * { margin-top: 12px; }
+#cycle-analysis-dialog h2 { font-size: 18px; }
+#cycle-prediction-report > * + * { margin-top: 6px; }
+body:has(#cycle-analysis-dialog[open]) { overflow: hidden; }
+.cycle-signals {
+  display: grid;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--active) 6%, Canvas);
+}
+.cycle-signals h4 { margin: 0; }
+.cycle-signals h4 span { color: var(--cycle-muted); margin-left: 5px; font-size: 12px; font-weight: 400; }
+.cycle-temperature-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; color: var(--title); }
+#cycle-temperature {
   width: 100%;
-  min-width: 0;
-  min-height: 39px;
+  max-width: 100px;
+  min-height: 38px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--active) 7%, Canvas);
+  background: Canvas;
   color: var(--ink);
-  padding: 4px;
-  font: inherit;
+  padding: 4px 7px;
+  font-size: 16px;
+}
+#cycle-temperature::placeholder { font-size: 12px; }
+#cycle-temperature-clear { padding-inline: 4px; }
+.cycle-signal-group { display: grid; grid-template-columns: 5em minmax(0, 1fr); align-items: center; gap: 5px; }
+.cycle-signal-group > span { color: var(--title); }
+.cycle-signal-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.cycle-signal-options button {
+  min-height: 36px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: Canvas;
+  color: var(--cycle-muted);
+}
+.cycle-signal-options button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--active) 25%, Canvas);
+  color: var(--cycle-pink);
+  font-weight: 600;
+}
+.cycle-signal-history { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.cycle-signal-history button { padding-left: 0; }
+@media (max-width: 420px) {
+  .cycle-signal-group { grid-template-columns: minmax(0, 1fr); }
+  .cycle-signal-options button { padding-inline: 7px; }
 }
 #cycle-model-status { margin-top: 6px; }
 .cycle-date-row {

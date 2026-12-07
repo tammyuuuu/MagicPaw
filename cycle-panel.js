@@ -8,31 +8,30 @@
       label: '月经期',
       info: '雌激素和孕酮水平下降后，子宫内膜脱落并出血，通常持续 2–7 天。圆环使用实录起止日。',
       feelings: '有些人会腹部痉挛、疲倦或想多休息，情绪也可能随身体不适起伏。',
-      advice: ['正常进餐，可搭配豆类、深绿叶菜等含铁食物。', '感觉舒服时可散步或轻柔拉伸。', '给自己留足睡眠时间。', '感到不适时，可以给日程多留一些余地。']
+      advice: ['均衡进餐，搭配豆类或深绿叶菜。', '舒服时散步或轻柔拉伸。', '留足睡眠时间。', '不适时给日程留一点余地。']
     },
     follicular: {
       label: '卵泡期',
       info: '卵泡继续发育，雌激素逐渐升高，子宫内膜重新增厚。圆环从实际经期结束后显示这一阶段。',
       feelings: '出血结束后，有些人的不适减轻、精力或心情回稳，也可能感受不到明显变化。',
-      advice: ['保持三餐均衡，按饥饱感调整。', '按体力选择平时喜欢的活动。', '尽量保持固定的起床时间。', '给自己片刻停顿，留意今天的感受。']
+      advice: ['按饥饱感调整三餐。', '选择体力允许的活动。', '尽量规律起床。', '留意今天的感受。']
     },
     ovulation: {
       label: '排卵期',
       info: '黄体生成素（LH）升高后，卵巢可能释放卵子。圆环标出预计排卵日，易孕窗口涵盖更长的一段日期。',
       feelings: '分泌物有时会更清滑，少数人会短暂下腹不适。精力和情绪可能与平时相同。',
-      advice: ['照常均衡饮食和补水。', '根据身体舒适度选择运动。', '维持平常的作息。', '如愿意，可以简单记下身体变化。']
+      advice: ['均衡饮食，及时补水。', '按舒适度选择运动。', '维持平常的作息。', '有感受时可以简单记下。']
     },
     luteal: {
       label: '黄体期',
       info: '排卵后形成的黄体会分泌孕酮，基础体温有时略升。没有怀孕时，激素水平在下一次月经前下降。',
       feelings: '临近经期时，有些人会腹胀、乳房胀痛、疲倦或更敏感，也有人没有明显变化。',
-      advice: ['保持饮食均衡，胀时可以试试少量多餐。', '可选散步或其他舒适的活动。', '为睡前放松和充足睡眠留出时间。', '心情有起伏时，可试试慢呼吸，或和信任的人聊聊。']
+      advice: ['饮食均衡，腹胀时可尝试少量多餐。', '散步或做其他舒适的活动。', '睡前放松，留足睡眠时间。', '可试试慢呼吸，或和信任的人聊聊。']
     }
   };
   const general = {
-    feelings: '还没有足够信息判断今天的阶段。可以按实际感受记录身体、精力和心情。',
-    info: '阶段由经期历史和可用的身体信号推算。你可点击圆环的阶段图例了解各阶段。',
-    advice: ['照常均衡饮食和补水。', '按今天的体力活动。', '留足休息和睡眠时间。', '留一点时间感受自己的状态。']
+    feelings: '按实际感受记录今天的身体、精力和心情。',
+    advice: ['均衡饮食，及时补水。', '按今天的体力活动。', '留足休息时间。', '留意自己的感受。']
   };
   const fields = {symptoms: '症状', moods: '心情', mucus: '分泌物'};
   const windows = {period: '实际经期', before: '实录经期前 5 天'};
@@ -63,7 +62,7 @@
 
   function signalLines(summary, entry, now, format) {
     const {current, forecast, patterns} = summary;
-    if (!current) return ['记录经期后，可按周期对照身体信号。'];
+    if (!current) return [];
     const {rise, multipleRises, latestLH, lastPositive, reference} = current.signals;
     const baseline = current.baselineOvulation?.day;
     const lines = [];
@@ -81,8 +80,6 @@
           (difference === 1 || difference === 2 ? '内' : '外') + '。');
       }
       lines.push('暂未形成可交叉核对的信号组合，阶段暂不校准。');
-    } else if (!lines.length) {
-      lines.push('尚无可交叉核对的体温与试纸记录。身体信号可按需选填。');
     }
     if (entry.mucus && ['蛋清样', '水样'].includes(entry.mucus) && current.ovulation) {
       const {start, end} = current.ovulation;
@@ -118,11 +115,14 @@
     const saved = Object.entries(predictions).sort(([a], [b]) => b.localeCompare(a));
     const replay = summary.cycles.filter(cycle => cycle.nextStart && cycle.baseline)
       .map(cycle => ({start: cycle.start, createdOn: cycle.period.end, nextStart: cycle.baseline.start, actualNextStart: cycle.nextStart}));
-    append(report, 'p', '首次预计经期与实录 · ' +
-      (reportDateError(saved.map(([, row]) => row), 'actualNextStart', 'nextStart') || '暂无可配对结果。'));
-    append(report, 'p', '历史回测 · ' + (reportDateError(replay, 'actualNextStart', 'nextStart') || '暂无可回测周期。'));
-    append(report, 'p', '首次预计排卵与双信号参考日 · ' +
-      (reportDateError(saved.map(([, row]) => row), 'referenceOvulation', 'ovulationDay') || '暂无可配对结果。'));
+    const rows = saved.map(([, row]) => row);
+    const metrics = [
+      ['首次预计经期与实录', reportDateError(rows, 'actualNextStart', 'nextStart')],
+      ['历史回测', reportDateError(replay, 'actualNextStart', 'nextStart')],
+      ['首次预计排卵与双信号参考日', reportDateError(rows, 'referenceOvulation', 'ovulationDay')]
+    ].filter(([, result]) => result);
+    for (const [label, result] of metrics) append(report, 'p', label + ' · ' + result);
+    if (!metrics.length) append(report, 'p', '积累记录后可查看预测偏差。');
     if (saved.length) {
       append(report, 'h4', '近期首次预测');
       const list = document.createElement('ul');
@@ -151,15 +151,37 @@
       }
       report.append(list);
     }
-    append(report, 'p', '历史回测使用各周期开始前的间隔和已记录的出血日期重算，包含后来补录的日期。排卵参考日来自体温与试纸的时间对照，仍为估计。');
+    if (metrics.length) append(report, 'p', '历史回测纳入补录日期。排卵参考日根据体温和试纸推算。');
+  }
+
+  function patternText(pattern) {
+    return windows[pattern.window] + ' · ' + pattern.item + '（' + pattern.count + '／' + pattern.recorded +
+      ' 个有' + fields[pattern.key] + '记录的周期）';
+  }
+
+  function renderDetails(summary, data, now, format) {
+    const lines = data ? signalLines(summary, data.entries[now] || {}, now, format) : [];
+    $('analysis-lines').hidden = !lines.length;
+    renderLines($('analysis-lines'), lines);
+    $('pattern-details').hidden = !summary.patterns.length;
+    renderLines($('all-patterns'), summary.patterns.map(patternText));
+    if (data) renderReport(summary, data.predictions || {}, format);
+    else $('prediction-report').textContent = '经期数据读取失败。';
+  }
+
+  function signalText(entry) {
+    return [entry.temperature !== undefined && entry.temperature.toFixed(2) + ' °C',
+      entry.lh && '试纸' + entry.lh, entry.mucus && entry.mucus + '分泌物'].filter(Boolean).join('、');
   }
 
   function render(summary, data, selected, now, format) {
     const stage = model.stageFor(summary, now);
     const copy = phases[stage?.kind] || general;
-    $('state-stage').textContent = stage ? (stage.estimated ? '预计' : '实录') + copy.label : '阶段待推算';
+    $('state-stage').hidden = !stage;
+    $('state-stage').textContent = stage ? (stage.estimated ? '预计' : '实录') + copy.label : '';
     $('state-feelings').textContent = copy.feelings;
-    $('state-hormones').textContent = copy.info;
+    $('state-hormones').hidden = !stage;
+    $('state-hormones').textContent = stage ? copy.info.split('。')[0] + '。' : '';
     renderList($('state-advice'), ['饮食', '运动', '睡眠', '情绪'].map((label, index) => [label, copy.advice[index]]));
 
     const entry = selected <= now ? data?.entries[selected] || {} : {};
@@ -167,19 +189,20 @@
     $('record-date').textContent = format(selected, selected.slice(0, 4) !== now.slice(0, 4));
     const items = !data ? [['状态', '经期数据读取失败。']] : selected > now ? [['状态', '未来日期可查看预测。']] :
       [['身体症状', entry.symptoms?.join('、') || '未记录'], ['心情', entry.moods?.join('、') || '未记录']];
-    const signals = [entry.temperature !== undefined && entry.temperature.toFixed(2) + ' °C',
-      entry.lh && '试纸' + entry.lh, entry.mucus && entry.mucus + '分泌物'].filter(Boolean);
-    if (signals.length) items.push(['身体信号', signals.join('、')]);
     if (entry.note) items.push(['备注', entry.note]);
     renderList($('record-items'), items);
     $('quick-actions').hidden = !data || selected > now;
-    renderLines($('analysis-lines'), data ? signalLines(summary, data.entries[now] || {}, now, format) : ['经期数据读取失败。']);
-    renderLines($('personal-patterns'), summary.patterns.length ? summary.patterns.map(pattern =>
-      windows[pattern.window] + ' · ' + pattern.item + '（' + pattern.count + '／' + pattern.recorded +
-        ' 个有' + fields[pattern.key] + '记录的周期）') : ['至少在两个已结束周期的同一时段有重复记录，才显示个人规律。']);
-    if (!data) $('prediction-report').textContent = '经期数据读取失败。';
-    else renderReport(summary, data.predictions || {}, format);
+    const signals = summary.current?.signals;
+    const patterns = summary.patterns;
+    const preview = signals?.reference ? '体温与试纸信号在时间上吻合。' :
+      signals?.rise ? '记录到连续体温升高。' :
+      signals?.latestLH ? '最近一次试纸为' + signals.latestLH[1].lh + '。' : '';
+    $('analysis-preview').textContent = preview || (patterns.length ? '' : '积累记录后可查看个人规律。');
+    $('analysis-preview').hidden = !$('analysis-preview').textContent;
+    $('pattern-preview').hidden = !patterns.length;
+    renderLines($('personal-patterns'), patterns.slice(0, 2).map(patternText));
+    if ($('analysis-dialog').open) renderDetails(summary, data, now, format);
   }
 
-  window.PawCyclePanel = {phases, render};
+  window.PawCyclePanel = {phases, render, renderDetails, signalText};
 })();

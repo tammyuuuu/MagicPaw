@@ -318,10 +318,9 @@
     $('end-hint').textContent = period ? '所选日期为最后一个经期日' : '请先在开始日打开经期开始开关';
     const entry = storage.data.entries[selected] || {};
     $('spotting').checked = !!entry.spotting;
-    for (const key of signalFields) {
-      const value = String(entry[key] ?? '');
-      if ($(key).value !== value) $(key).value = value;
-    }
+    const signals = panel.signalText(entry);
+    notify('signal-summary', signals);
+    $('signal-open').textContent = signals ? '编辑身体信号 ›' : '记录身体信号 ›';
     for (const key of entryFields) {
       const value = entry[key];
       const open = !!value?.length || expanded.has(key);
@@ -335,6 +334,21 @@
         const pressed = multiChoiceFields.has(key) ? !!value?.includes(button.value) : value === button.value;
         button.setAttribute('aria-pressed', String(pressed));
         if (button.dataset.legacy) button.hidden = !pressed;
+      }
+    }
+  }
+
+  function renderSignals() {
+    const editable = !!storage && selected <= now;
+    $('signals').hidden = !editable;
+    if (!editable) return;
+    const entry = storage.data.entries[selected] || {};
+    const temperature = String(entry.temperature ?? '');
+    if ($('temperature').value !== temperature) $('temperature').value = temperature;
+    $('temperature-clear').hidden = !temperature;
+    for (const key of Object.keys(signalChoices)) {
+      for (const button of $(key).children) {
+        button.setAttribute('aria-pressed', String(button.value === entry[key]));
       }
     }
   }
@@ -482,6 +496,7 @@
     if (view === 'ring') {
       renderRing();
       panel.render(summary, storage?.data, selected, now, format);
+      renderSignals();
       return;
     }
     const cycle = cycleFor(summary, selected);
@@ -530,7 +545,7 @@
       render();
     } catch (error) {
       render();
-      notify('save-status', '未保存。' + error.message);
+      notify(view === 'ring' ? 'model-status' : 'save-status', '未保存。' + error.message);
     }
   }
 
@@ -565,14 +580,21 @@
 
   $('spotting').onchange = ({target}) => updateEntry('spotting', target.checked);
   Object.assign($('temperature'), temperatureLimits);
+  $('temperature').onchange = ({target}) => {
+    if (target.reportValidity()) updateEntry('temperature', target.value ? target.valueAsNumber : null);
+  };
+  $('temperature-clear').onclick = () => {
+    $('temperature').focus({preventScroll: true});
+    updateEntry('temperature', null);
+  };
   for (const [key, values] of Object.entries(signalChoices)) {
-    for (const value of values) $(key).append(new Option(value, value));
-  }
-  for (const key of signalFields) {
-    $(key).onchange = ({target}) => {
-      if (!target.reportValidity()) return;
-      updateEntry(key, key === 'temperature' && target.value ? target.valueAsNumber : target.value);
-    };
+    for (const value of values) {
+      const button = make('button', value);
+      button.type = 'button';
+      button.value = value;
+      button.onclick = () => updateEntry(key, storage?.data.entries[selected]?.[key] === value ? null : value);
+      $(key).append(button);
+    }
   }
   for (const key of entryFields) {
     $(key + '-switch').onchange = ({target}) => {
@@ -664,14 +686,21 @@
   $('ring-today').onclick = () => changeDate(today());
   $('ring-toggle').onclick = () => showView('ring');
   $('calendar-toggle').onclick = () => showView('calendar');
+  $('analysis-open').onclick = () => {
+    panel.renderDetails(summary, storage?.data, now, format);
+    $('analysis-dialog').showModal();
+  };
+  $('signal-open').onclick = () => {
+    showView('ring');
+    $('signals-heading').focus({preventScroll: true});
+    $('signals-heading').scrollIntoView({block: 'center'});
+  };
   $('quick-actions').onclick = event => {
     const key = event.target.closest('button')?.dataset.record;
     if (!key || !storage || selected > now) return;
     if (key === 'symptoms' || key === 'moods') expanded.add(key);
     showView('calendar');
-    if (key === 'signals') $('signals').open = true;
-    const target = key === 'signals' ? $('temperature') :
-      key === 'all' ? $('day-title') : fieldPanel(key).querySelector('button:not([hidden])');
+    const target = key === 'all' ? $('day-title') : fieldPanel(key).querySelector('button:not([hidden])');
     target.focus({preventScroll: true});
     target.scrollIntoView({block: 'center'});
   };
