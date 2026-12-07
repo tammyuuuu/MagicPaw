@@ -11,7 +11,7 @@ const MEDIA = PREFIX + 'media';
 const SHELL_VERSION = 2;
 const POINTER = new URL('__paw_current', ROOT).href;
 const CORE = ['index.html', 'manifest.webmanifest', 'storage.js', 'sleep.js', 'pwa.js',
-  'cycle-data.js', 'cycle-panel.js', 'cycle.js', 'cycle.css', 'mood-data.js', 'mood-chart.js', 'mood.js', 'mood.css',
+  'cycle-data.js', 'cycle-advice.js', 'cycle-panel.js', 'cycle.js', 'cycle.css', 'mood-data.js', 'mood-chart.js', 'mood.js', 'mood.css',
   'tarot_data.js', 'tarot_daily_content.js', 'tarot_minor_daily_content.js', 'tarot_spiritual_content.js'];
 const IMAGES = ['assets/icon-192.png', 'assets/icon-512.png',
   ...Array.from({length:78}, (_, i) => '图片/维特塔罗/' + i + '.webp'), '图片/维特塔罗/back-mobile.webp'];

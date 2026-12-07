@@ -6,27 +6,20 @@
   const phases = {
     period: {
       label: '月经期',
-      info: '雌激素和孕酮水平下降后，子宫内膜脱落并出血，通常持续 2–7 天。圆环使用实录起止日。',
-      advice: ['均衡进餐，搭配豆类或深绿叶菜。', '舒服时散步或轻柔拉伸。', '留足睡眠时间。', '不适时给日程留一点余地。']
+      info: '雌激素和孕酮水平下降后，子宫内膜脱落并出血，通常持续 2–7 天。圆环使用实录起止日。'
     },
     follicular: {
       label: '卵泡期',
-      info: '卵泡继续发育，雌激素逐渐升高，子宫内膜重新增厚。圆环从实际经期结束后显示这一阶段。',
-      advice: ['按饥饱感调整三餐。', '选择体力允许的活动。', '尽量规律起床。', '留意今天的感受。']
+      info: '卵泡继续发育，雌激素逐渐升高，子宫内膜重新增厚。圆环从实际经期结束后显示这一阶段。'
     },
     ovulation: {
       label: '排卵期',
-      info: '黄体生成素（LH）升高后，卵巢可能释放卵子。圆环标出预计排卵日，易孕窗口涵盖更长的一段日期。',
-      advice: ['均衡饮食，及时补水。', '按舒适度选择运动。', '维持平常的作息。', '有感受时可以简单记下。']
+      info: '黄体生成素（LH）升高后，卵巢可能释放卵子。圆环标出预计排卵日，易孕窗口涵盖更长的一段日期。'
     },
     luteal: {
       label: '黄体期',
-      info: '排卵后形成的黄体会分泌孕酮，基础体温有时略升。没有怀孕时，激素水平在下一次月经前下降。',
-      advice: ['饮食均衡，腹胀时可尝试少量多餐。', '散步或做其他舒适的活动。', '睡前放松，留足睡眠时间。', '可试试慢呼吸，或和信任的人聊聊。']
+      info: '排卵后形成的黄体会分泌孕酮，基础体温有时略升。没有怀孕时，激素水平在下一次月经前下降。'
     }
-  };
-  const general = {
-    advice: ['均衡饮食，及时补水。', '按今天的体力活动。', '留足休息时间。', '留意自己的感受。']
   };
   const fields = {symptoms: '症状', moods: '细分心情', mucus: '分泌物', bodyFeeling: '身体感受', energy: '精力',
     sharedMood: '心情等级'};
@@ -172,12 +165,16 @@
 
   function render(summary, data, selected, now, format, sharedMood) {
     const stage = model.stageFor(summary, now);
-    const copy = phases[stage?.kind] || general;
+    const copy = phases[stage?.kind];
     $('state-stage').hidden = !stage;
     $('state-stage').textContent = stage ? (stage.estimated ? '预计' : '实录') + copy.label : '';
     $('state-hormones').hidden = !stage;
     $('state-hormones').textContent = stage ? copy.info.split('。')[0] + '。' : '';
-    renderList($('state-advice'), ['饮食', '运动', '睡眠', '情绪'].map((label, index) => [label, copy.advice[index]]));
+    const advice = window.PawCycleAdvice.forDay(now, stage?.kind, data?.entries[now], sharedMood);
+    for (const item of $('state-advice').querySelectorAll('dd')) {
+      const text = advice[item.dataset.advice];
+      if (item.textContent !== text) item.textContent = text;
+    }
 
     const entry = selected <= now ? data?.entries[selected] || {} : {};
     $('record-heading').textContent = selected === now ? '今日记录' : '当日记录';
