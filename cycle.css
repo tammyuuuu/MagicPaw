@@ -12,6 +12,7 @@
   --cycle-lavender: #bb9bd9;
   --cycle-lavender-bg: #efe5f8;
   --cycle-violet: #765696;
+  --cycle-warm: #f9e7ba;
 }
 
 #cycle h2 { color: var(--cycle-ink); font-size: 22px; }
@@ -45,6 +46,100 @@
 #cycle button:hover { filter: brightness(.97); }
 #cycle button:disabled { opacity: .45; cursor: default; }
 .cycle-visual { padding-block: 10px; }
+.cycle-view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--active) 12%, Canvas);
+}
+.cycle-view-switch button {
+  min-height: 34px;
+  padding: 4px 13px;
+  border-radius: 9px;
+  color: var(--cycle-muted);
+  font-size: 13px;
+}
+.cycle-view-switch button[aria-pressed=true] {
+  background: Canvas;
+  color: var(--title);
+  font-weight: 600;
+}
+.cycle-ring {
+  --ring-accent: color-mix(in srgb, var(--active) 35%, var(--ink));
+  display: grid;
+  gap: 12px;
+  padding: 10px 15px 13px;
+  background: Canvas;
+  border-color: var(--line);
+}
+.cycle-ring-visual { min-width: 0; }
+.cycle-ring-face { position: relative; width: min(100%, 258px); margin-inline: auto; }
+#cycle-ring-chart { display: block; width: 100%; }
+.cycle-ring-track, .cycle-ring-arc { fill: none; stroke-width: 20; }
+.cycle-ring-track { stroke: color-mix(in srgb, var(--cycle-rail) 85%, var(--active)); }
+.cycle-ring-arc { stroke: var(--ring-stage); }
+.cycle-ring [data-kind=period] { --ring-stage: color-mix(in srgb, var(--cycle-rose) 39%, var(--cycle-rose-bg)); }
+.cycle-ring [data-kind=follicular] { --ring-stage: color-mix(in srgb, var(--cycle-warm) 80%, var(--cycle-rose-bg)); }
+.cycle-ring [data-kind=ovulation] { --ring-stage: color-mix(in srgb, var(--cycle-blue-dot) 45%, var(--cycle-blue-bg)); }
+.cycle-ring [data-kind=luteal] { --ring-stage: color-mix(in srgb, var(--cycle-lavender) 45%, var(--cycle-lavender-bg)); }
+.cycle-ring-active :is(.cycle-ring-track, .cycle-ring-arc, .cycle-ring-label, .cycle-ring-marker) { cursor: pointer; }
+.cycle-ring-label {
+  fill: var(--cycle-muted);
+  font-size: 9.5px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+.cycle-ring-marker { stroke: Canvas; stroke-width: 1.5; fill: var(--ring-accent); }
+.cycle-ring-marker[data-marker=selected] { fill: Canvas; stroke: var(--ring-accent); }
+.cycle-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  color: var(--cycle-muted);
+  font-size: 12px;
+}
+#cycle-ring-phase { color: var(--title); font-size: clamp(18px, 5vw, 23px); line-height: 1.5; margin: 2px 0; }
+#cycle-ring-countdown { color: var(--ring-accent); font-weight: 600; }
+.cycle-ring-dates { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; }
+.cycle-ring-dates button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cycle-rail) 60%, Canvas);
+}
+.cycle-ring-dates button:not(:last-child) { font-size: 17px; }
+.cycle-ring-dates button:last-child { color: var(--ring-accent); }
+#cycle-ring-legend { display: grid; gap: 2px; }
+.cycle-ring-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  text-align: left;
+  font-size: 12px;
+}
+.cycle-ring-stage:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--ring-stage) 20%, Canvas); }
+.cycle-ring-stage i { width: 9px; height: 9px; border-radius: 50%; background: var(--ring-stage); flex: none; }
+.cycle-ring-stage strong { color: var(--title); white-space: nowrap; }
+.cycle-ring-stage small { color: var(--cycle-muted); white-space: nowrap; }
+.cycle-ring-stage span { color: var(--cycle-muted); margin-left: auto; text-align: right; }
+#cycle-ring-info { padding: 7px 8px; border-radius: 9px; background: color-mix(in srgb, var(--active) 10%, Canvas); }
+#cycle-ring-window, #cycle-ring-hint { padding-inline: 6px; margin-top: 4px; }
+@media (min-width: 600px) {
+  .cycle-ring { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+}
 .cycle-date-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -286,7 +381,7 @@
 .cycle-choice-art { display: block; width: 29px; height: 29px; flex: none; }
 #cycle-sex { --option-base:#fdf1f6; --option-picked:#f6d8e6; --option-edge:#e6aac5; --option-ink:#994969; }
 #cycle-symptoms { --option-base:#f6f1fc; --option-picked:#eadcf8; --option-edge:#c9afe2; --option-ink:#76548c; }
-#cycle-moods { --option-base:#fff8e8; --option-picked:#f9e7ba; --option-edge:#e6c27e; --option-ink:#825b2d; }
+#cycle-moods { --option-base:#fff8e8; --option-picked:var(--cycle-warm); --option-edge:#e6c27e; --option-ink:#825b2d; }
 #cycle-bedtime { --option-base:#f6f0fb; --option-picked:#e8d8f6; --option-edge:#c6a9df; --option-ink:#76548c; }
 #cycle-bedtime .cycle-option { gap: 2px; }
 #cycle-bedtime small { font-size: 10px; white-space: nowrap; }

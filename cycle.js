@@ -16,11 +16,28 @@
   };
   const rangeText = ({start, end}) => start === end ? format(start) : format(start) + ' – ' + format(end, start.slice(0, 4) !== end.slice(0, 4));
   const phaseLabels = {
-    period: '实际经期', forecast: '预测经期', ovulation: '预计排卵期', 'ovulation-day': '预计排卵日'
+    period: '实际经期', forecast: '预测经期', ovulation: '预计易孕窗口', 'ovulation-day': '预计排卵日'
+  };
+  const ringPhases = {
+    period: {label: '月经期', info: '子宫内膜脱落并出血，通常持续 2–7 天。圆环使用你记录的起止日。'},
+    follicular: {label: '卵泡期', info: '图中显示经期结束到预计排卵前的日子。这段时间卵泡继续发育，子宫内膜逐渐增厚。'},
+    ovulation: {label: '排卵期', info: '卵巢释放卵子。圆环用预计排卵日表示这一阶段，易孕窗口还涵盖排卵日前后的日期。'},
+    luteal: {label: '黄体期', info: '排卵后形成黄体，并分泌孕酮。若未怀孕，激素水平随后下降，进入下一次月经期。'}
+  };
+  const viewKey = 'paw-cycle-view';
+  const ringCenter = 130;
+  const ringRadius = 96;
+  const fullCircle = 2 * Math.PI;
+  const within = (date, range) => range && range.start <= date && date <= range.end;
+  const readView = () => {
+    try { return localStorage.getItem(viewKey) === 'calendar' ? 'calendar' : 'ring'; }
+    catch (_) { return 'ring'; }
   };
 
   let selected = today();
   let screen = 'main';
+  let view = readView();
+  let ring, openPhase;
   let now, storage, summary, spottingDates;
   const spottingLabel = '淋漓 / 点滴出血';
   const choiceFields = Object.keys(choices);
@@ -118,7 +135,10 @@
     selected = date;
     notify('save-status');
     render();
-    if (focusDay) $('grid').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    if (focusDay) {
+      const target = view === 'calendar' ? $('grid').querySelector('[aria-pressed=true]') : $('day-title');
+      target?.focus({preventScroll:true});
+    }
   }
 
   function dayButton(date) {
@@ -167,6 +187,92 @@
     }
     $('grid').replaceChildren(...days);
     $('range').textContent = Number(first.slice(0, 4)) + '年' + Number(first.slice(5, 7)) + '月';
+  }
+
+  function ringElement(tag, className, attributes) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    element.setAttribute('class', className);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+
+  function ringPoint(offset, radius) {
+    const angle = fullCircle * (offset + .5) / ring.length;
+    return {x: ringCenter + radius * Math.sin(angle), y: ringCenter - radius * Math.cos(angle)};
+  }
+
+  function renderRingChart() {
+    const circle = {cx: ringCenter, cy: ringCenter, r: ringRadius};
+    const chart = $('ring-chart');
+    chart.replaceChildren(ringElement('circle', 'cycle-ring-track', circle));
+    chart.classList.toggle('cycle-ring-active', !!ring);
+    if (!ring) return;
+    for (const stage of ring.phases) {
+      if (stage.start > stage.end) continue;
+      const offset = daysBetween(ring.start, stage.start);
+      chart.append(ringElement('circle', 'cycle-ring-arc', {
+        ...circle, 'data-kind': stage.kind, pathLength: ring.length,
+        transform: 'rotate(-90 ' + ringCenter + ' ' + ringCenter + ')',
+        'stroke-dasharray': duration(stage.start, stage.end) + ' ' + ring.length,
+        'stroke-dashoffset': -offset
+      }));
+    }
+    const dateLabels = Math.min(8, ring.length);
+    for (let index = 0; index < dateLabels; index++) {
+      const offset = Math.floor(index * ring.length / dateLabels);
+      const date = shift(ring.start, offset);
+      const label = ringElement('text', 'cycle-ring-label', {...ringPoint(offset, 115), 'data-date': date});
+      label.textContent = Number(date.slice(5, 7)) + '/' + Number(date.slice(8));
+      chart.append(label);
+    }
+    for (const [date, kind] of [[selected, 'selected'], [now, 'today']]) {
+      if (!within(date, ring)) continue;
+      const point = ringPoint(daysBetween(ring.start, date), ringRadius);
+      chart.append(ringElement('circle', 'cycle-ring-marker', {
+        cx: point.x, cy: point.y, r: kind === 'today' ? 4.5 : 7, 'data-marker': kind, 'data-date': date
+      }));
+    }
+  }
+
+  function renderRing() {
+    const cycle = cycleFor(summary, selected) || summary.current;
+    ring = model.ringFor(summary, cycle, now);
+    const reference = cycle?.current || !cycle ? now : selected;
+    const currentStage = ring?.phases.find(stage => within(reference, stage));
+    const actualPeriod = cycle && within(reference, {start: cycle.start, end: cycle.period.end || cycle.start});
+    const countdown = summary.forecast && daysBetween(now, summary.forecast.start);
+    $('ring-context').textContent = reference === now ? '今天 · ' + format(now) : format(reference, true);
+    $('ring-phase').textContent = actualPeriod ? ringPhases.period.label :
+      currentStage ? '预计' + ringPhases[currentStage.kind].label :
+      ring ? '等待下次经期' : '阶段待推算';
+    $('ring-day').textContent = cycle ? '周期第 ' + duration(cycle.start, reference) + ' 天' : '尚无周期记录';
+    $('ring-countdown').textContent = !cycle?.current || countdown === null ? '' :
+      countdown > 0 ? '距预计经期 ' + countdown + ' 天' :
+      countdown === 0 ? '预计今天开始经期' : '已过预计经期 ' + -countdown + ' 天';
+    $('ring-selected').textContent = '记录 · ' + format(selected, selected.slice(0, 4) !== now.slice(0, 4));
+    $('ring-prev').disabled = !model.validDate(shift(selected, -1));
+    $('ring-next').disabled = selected >= (ring?.end > now ? ring.end : now);
+    renderRingChart();
+    for (const button of $('ring-legend').children) {
+      const stage = ring?.phases.find(stage => stage.kind === button.dataset.kind);
+      const actual = stage || (button.dataset.kind === 'period' && cycle?.period);
+      button.lastElementChild.textContent = !actual ? '待推算' :
+        !actual.end ? format(actual.start) + '起 · 结束待记录' :
+        actual.start > actual.end ? '无单独日期' : rangeText(actual);
+      button.querySelector('small').hidden = !stage?.estimated;
+    }
+    const ovulation = ring && cycle.ovulation;
+    notify('ring-window', ovulation ? '预计易孕窗口 ' + rangeText(ovulation) : '');
+    $('ring-hint').textContent = ring ? '预计日期不可作为避孕依据。' :
+      !storage ? '经期数据读取失败。' :
+      !summary.enoughHistory ? '记录至少 3 次经期开始和 2 次完整经期后显示圆环。' :
+      !cycle.period.end ? '补录本次经期结束日期后更新圆环。' : '现有记录暂时无法推算完整阶段。';
+  }
+
+  function showView(next) {
+    view = next;
+    try { localStorage.setItem(viewKey, view); } catch (_) { /* The current view still works. */ }
+    render();
   }
 
   function spottingRanges(start, end) {
@@ -237,7 +343,7 @@
       const list = make('dl', '', 'cycle-estimates');
       list.append(make('dt', '下次经期'), make('dd', rangeText(forecast), 'cycle-pink'));
       if (current.ovulation) {
-        list.append(make('dt', '预计排卵期'), make('dd', rangeText(current.ovulation), 'cycle-blue'));
+        list.append(make('dt', '预计易孕窗口'), make('dd', rangeText(current.ovulation), 'cycle-blue'));
         list.append(make('dt', '预计排卵日'), make('dd', format(current.ovulation.day), 'cycle-blue'));
       }
       estimates.append(list);
@@ -305,7 +411,7 @@
       }
       const spots = spottingRanges(cycle.start, cycle.end);
       const periodText = period.end ? '实际经期 ' + rangeText(period) : '已记录开始，结束待补录';
-      const ovulationText = ovulation && ovulation.end <= cycle.end ? ' · 推算排卵期 ' + rangeText(ovulation) : '';
+      const ovulationText = ovulation && ovulation.end <= cycle.end ? ' · 预计易孕窗口 ' + rangeText(ovulation) : '';
       const spottingText = spots.length ? ' · ' + spottingLabel + ' ' + spots.length + ' 天' : '';
       row.append(open, historyStripe(cycle.start, length, scale, ranges, spots),
         make('p', periodText + ovulationText + spottingText, 'cycle-muted'));
@@ -350,8 +456,10 @@
       renderHistory();
       return;
     }
-    $('prev').disabled = !model.validDate(pageDate(-1));
-    $('next').disabled = !model.validDate(pageDate(1));
+    $('ring').hidden = view !== 'ring';
+    $('calendar-view').hidden = view !== 'calendar';
+    $('ring-toggle').setAttribute('aria-pressed', String(view === 'ring'));
+    $('calendar-toggle').setAttribute('aria-pressed', String(view === 'calendar'));
     const cycle = cycleFor(summary, selected);
     const state = phase(summary, selected);
     const elapsed = cycle && duration(cycle.start, selected);
@@ -371,7 +479,12 @@
       if (state) detail += ' · ' + spottingLabel;
       else status = spottingLabel;
     }
-    renderCalendar();
+    if (view === 'ring') renderRing();
+    else {
+      $('prev').disabled = !model.validDate(pageDate(-1));
+      $('next').disabled = !model.validDate(pageDate(1));
+      renderCalendar();
+    }
     renderDaily(cycle, status, detail);
     renderForecast();
     if (!storage) notify('save-status', '经期数据读取失败，请从完整备份恢复。');
@@ -480,6 +593,41 @@
     }
   }
 
+  for (const [kind, stage] of Object.entries(ringPhases)) {
+    const button = make('button', '', 'cycle-ring-stage');
+    button.type = 'button';
+    button.dataset.kind = kind;
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', 'cycle-ring-info');
+    button.append(make('i'), make('strong', stage.label), make('small', '预计'), make('span'));
+    button.onclick = () => {
+      openPhase = openPhase === kind ? null : kind;
+      for (const item of $('ring-legend').children) {
+        item.setAttribute('aria-expanded', String(openPhase === item.dataset.kind));
+      }
+      notify('ring-info', openPhase ? stage.label + ' · ' + stage.info : '');
+    };
+    $('ring-legend').append(button);
+  }
+  $('ring-chart').onclick = event => {
+    if (!ring) return;
+    const date = event.target.dataset.date;
+    if (date) {
+      changeDate(date);
+      return;
+    }
+    if (!event.target.matches('.cycle-ring-arc, .cycle-ring-track')) return;
+    const bounds = $('ring-chart').getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - .5;
+    const y = (event.clientY - bounds.top) / bounds.height - .5;
+    const angle = (Math.atan2(x, -y) + fullCircle) % fullCircle;
+    changeDate(shift(ring.start, Math.floor(angle / fullCircle * ring.length)));
+  };
+  $('ring-prev').onclick = () => changeDate(shift(selected, -1));
+  $('ring-next').onclick = () => changeDate(shift(selected, 1));
+  $('ring-today').onclick = () => changeDate(today());
+  $('ring-toggle').onclick = () => showView('ring');
+  $('calendar-toggle').onclick = () => showView('calendar');
   $('history-open').onclick = () => { show('history'); $('history-back').focus(); };
   $('history-back').onclick = () => { show('main'); $('history-open').focus(); };
   $('history-add').onclick = () => openHistoryDate(selected <= now ? selected : now);

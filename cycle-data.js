@@ -139,6 +139,22 @@
     return '';
   }
 
+  function ringFor(summary, cycle, now) {
+    if (!cycle?.ovulation) return null;
+    const {start, period, ovulation} = cycle;
+    const nextStart = cycle.current ? summary.forecast.start : shift(cycle.end, 1);
+    const end = shift(nextStart, -1);
+    const phases = [
+      {kind: 'period', start, end: period.end},
+      {kind: 'follicular', start: shift(period.end, 1), end: shift(ovulation.day, -1), estimated: true},
+      {kind: 'ovulation', start: ovulation.day, end: ovulation.day, estimated: true},
+      {kind: 'luteal', start: shift(ovulation.day, 1), end, estimated: true}
+    ];
+    // If the forecast has passed, keep counting days in this cycle without assigning them a phase.
+    const lastDay = cycle.current && now > end ? now : end;
+    return {start, end: lastDay, length: duration(start, lastDay), phases};
+  }
+
   window.PawCycleData = {KEY, choices, legacyChoices, daysBetween, shift, today, validDate, empty, validate, read, save,
-    duration, summarize, cycleFor, phase};
+    duration, summarize, cycleFor, phase, ringFor};
 })();

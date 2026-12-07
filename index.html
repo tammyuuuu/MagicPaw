@@ -239,8 +239,37 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
       <h2>经期</h2>
       <button type="button" class="cycle-pill" id="cycle-history-open">历史周期 <span aria-hidden="true">›</span></button>
     </div>
+    <div class="cycle-view-switch" role="group" aria-label="经期视图">
+      <button type="button" id="cycle-ring-toggle" aria-controls="cycle-ring" aria-pressed="true">周期圆环</button>
+      <button type="button" id="cycle-calendar-toggle" aria-controls="cycle-calendar-view" aria-pressed="false">日历</button>
+    </div>
     <div class="cycle-layout">
-      <div class="cycle-panel cycle-visual">
+      <div class="cycle-panel cycle-ring" id="cycle-ring">
+        <div class="cycle-ring-visual">
+          <div class="cycle-ring-face">
+            <svg id="cycle-ring-chart" viewBox="0 0 260 260" aria-hidden="true"></svg>
+            <div class="cycle-ring-center" aria-live="polite">
+              <p id="cycle-ring-context"></p>
+              <strong id="cycle-ring-phase"></strong>
+              <p id="cycle-ring-day"></p>
+              <p id="cycle-ring-countdown"></p>
+            </div>
+          </div>
+          <div class="cycle-ring-dates">
+            <button type="button" id="cycle-ring-prev" aria-label="选择前一天">‹</button>
+            <span id="cycle-ring-selected" aria-live="polite"></span>
+            <button type="button" id="cycle-ring-next" aria-label="选择后一天">›</button>
+            <button type="button" id="cycle-ring-today">今天</button>
+          </div>
+        </div>
+        <div class="cycle-ring-details">
+          <div id="cycle-ring-legend" role="group" aria-label="生理阶段及日期范围"></div>
+          <p id="cycle-ring-info" class="cycle-muted" aria-live="polite" hidden></p>
+          <p id="cycle-ring-window" class="cycle-muted" hidden></p>
+          <p id="cycle-ring-hint" class="cycle-muted"></p>
+        </div>
+      </div>
+      <div class="cycle-panel cycle-visual" id="cycle-calendar-view" hidden>
         <div class="cycle-date-row">
           <div class="cycle-pager">
             <button type="button" id="cycle-prev" aria-label="上个月">‹</button>
@@ -255,13 +284,13 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
         </div>
         <div class="cycle-legend" aria-label="图例">
           <span><i data-phase="period"></i>实际经期</span><span><i data-phase="forecast"></i>预测经期</span>
-          <span><i data-phase="ovulation"></i>预计排卵期</span><span><i data-phase="ovulation-day"></i>预计排卵日</span>
+          <span><i data-phase="ovulation"></i>预计易孕窗口</span><span><i data-phase="ovulation-day"></i>预计排卵日</span>
           <span><i class="cycle-spotting-key"></i>淋漓 / 点滴出血</span>
         </div>
       </div>
       <div class="cycle-side">
         <div class="cycle-panel cycle-daily">
-          <p class="cycle-kicker" id="cycle-day-title"></p>
+          <p class="cycle-kicker" id="cycle-day-title" tabindex="-1"></p>
           <h3 id="cycle-status" aria-live="polite"></h3>
           <p class="cycle-muted" id="cycle-status-detail"></p>
           <div id="cycle-daily-controls">
@@ -309,7 +338,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
       <div><dt>平均经期</dt><dd id="cycle-average-period"></dd></div>
       <div><dt>平均周期</dt><dd id="cycle-average-cycle"></dd></div>
     </dl>
-    <div class="cycle-legend" aria-label="历史色带图例"><span><i data-phase="period"></i>实际经期</span><span><i data-phase="ovulation"></i>推算排卵期</span><span><i data-phase="ovulation-day"></i>推算排卵日</span><span><i class="cycle-spotting-key"></i>淋漓 / 点滴出血</span></div>
+    <div class="cycle-legend" aria-label="历史色带图例"><span><i data-phase="period"></i>实际经期</span><span><i data-phase="ovulation"></i>预计易孕窗口</span><span><i data-phase="ovulation-day"></i>预计排卵日</span><span><i class="cycle-spotting-key"></i>淋漓 / 点滴出血</span></div>
     <div id="cycle-history-list"></div>
   </div>
 </section>

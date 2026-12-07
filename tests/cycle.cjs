@@ -23,7 +23,7 @@ const server = http.createServer(async (req, res) => {
   let browser;
   try {
     browser = await chromium.launch({channel:'msedge', headless:true});
-    const context = await browser.newContext({viewport:{width:320, height:750}, timezoneId:'Asia/Shanghai'});
+    const context = await browser.newContext({viewport:{width:320, height:750}, timezoneId:'Asia/Shanghai', hasTouch:true});
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [];
@@ -41,8 +41,94 @@ const server = http.createServer(async (req, res) => {
     await click('journal-back');
     await click('tab-cycle');
     assert.match(await text('cycle-forecast-hint'), /至少 3 次/);
-    assert.equal(await page.locator('#cycle-grid [data-phase=forecast]').count(), 0);
+    assert(await page.locator('#cycle-ring').isVisible());
+    assert(await page.locator('#cycle-calendar-view').isHidden());
+    assert.equal(await page.locator('.cycle-ring-arc, .cycle-ring-marker').count(), 0);
+    assert.equal(await text('cycle-ring-countdown'), '');
+    assert(await page.locator('#cycle-daily-controls').isVisible());
     assert.equal(await page.locator('#cycle input[type=date], dialog[id^=cycle-]').count(), 0);
+
+    const ringFixture = {periods:[
+      {start:'2026-08-24', end:'2026-08-29'},
+      {start:'2026-09-24', end:'2026-09-28'},
+      {start:'2026-10-27', end:'2026-11-03'}
+    ], entries:{'2026-11-03':{note:'跨月记录'}}};
+    await page.evaluate(([storageKey, data]) => {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      PawCycle.render();
+    }, [key, ringFixture]);
+    const arcs = page.locator('.cycle-ring-arc');
+    const stage = kind => page.locator('.cycle-ring-stage[data-kind="' + kind + '"]');
+    assert.deepEqual(await arcs.evaluateAll(nodes => nodes.map(node => node.getAttribute('stroke-dasharray'))),
+      ['8 32', '10 32', '1 32', '13 32']);
+    assert.match(await stage('period').textContent(), /10月27日 – 11月3日/);
+    assert.match(await stage('ovulation').textContent(), /预计11月14日/);
+    assert.match(await text('cycle-ring-window'), /11月9日 – 11月15日/);
+    assert.equal(await text('cycle-ring-phase'), '预计黄体期');
+    assert.equal(await text('cycle-ring-day'), '周期第 30 天');
+    assert.equal(await text('cycle-ring-countdown'), '距预计经期 3 天');
+    assert.equal(await page.locator('[data-marker=today]').getAttribute('data-date'), '2026-11-25');
+
+    const chart = page.locator('#cycle-ring-chart');
+    await chart.scrollIntoViewIfNeeded();
+    const box = await chart.boundingBox();
+    const angle = 2 * Math.PI * 7.5 / 32;
+    await page.touchscreen.tap(box.x + box.width * (.5 + Math.sin(angle) * 96 / 260),
+      box.y + box.height * (.5 - Math.cos(angle) * 96 / 260));
+    assert.match(await text('cycle-day-title'), /11月3日/);
+    assert.equal(await page.locator('#cycle-note').inputValue(), '跨月记录');
+    assert.equal(await text('cycle-ring-phase'), '预计黄体期');
+    assert.equal(await page.locator('[data-marker=selected]').getAttribute('data-date'), '2026-11-03');
+    await chart.locator('text[data-date="2026-10-31"]').click();
+    assert.match(await text('cycle-day-title'), /10月31日/);
+    await page.locator('#cycle-ring-next').press('Enter');
+    assert.match(await text('cycle-day-title'), /11月1日/);
+    await stage('follicular').click();
+    assert.equal(await stage('follicular').getAttribute('aria-expanded'), 'true');
+    assert.match(await text('cycle-ring-info'), /卵泡继续发育/);
+    await stage('follicular').click();
+    assert(await page.locator('#cycle-ring-info').isHidden());
+    await click('cycle-ring-today');
+    assert.match(await text('cycle-day-title'), /今天/);
+
+    const ringPanel = page.locator('#cycle-ring');
+    const columns = () => ringPanel.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
+    assert.equal(await columns(), 1);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize({width:1100, height:900});
+    assert.equal(await columns(), 2);
+    const activeColor = () => page.locator('[data-marker=today]').evaluate(node => getComputedStyle(node).fill);
+    const originalAccent = await activeColor();
+    await page.evaluate(() => document.documentElement.style.setProperty('--active', 'steelblue'));
+    assert.notEqual(await activeColor(), originalAccent);
+    await page.evaluate(() => document.documentElement.style.removeProperty('--active'));
+    assert.equal(await activeColor(), originalAccent);
+    await page.setViewportSize({width:320, height:750});
+
+    await click('cycle-history-open');
+    await page.locator('.cycle-history-choice').nth(1).click();
+    assert(await ringPanel.isVisible());
+    assert.match(await stage('period').textContent(), /9月24日 – 9月28日/);
+    assert.equal(await text('cycle-ring-phase'), '月经期');
+    assert.equal(await text('cycle-ring-countdown'), '');
+    assert.equal(await page.locator('[data-marker=today]').count(), 0);
+    await click('cycle-ring-today');
+    await click('cycle-calendar-toggle');
+    assert(await ringPanel.isHidden());
+    assert(await page.locator('#cycle-calendar-view').isVisible());
+    assert.match(await text('cycle-day-title'), /今天/);
+    await page.reload();
+    await click('tab-cycle');
+    assert(await page.locator('#cycle-calendar-view').isVisible());
+    await click('cycle-ring-toggle');
+    assert(await ringPanel.isVisible());
+    await page.reload();
+    await click('tab-cycle');
+    assert(await ringPanel.isVisible());
+    assert.deepEqual(await read(key), ringFixture);
+    await page.evaluate(storageKey => localStorage.removeItem(storageKey), key);
+    await click('cycle-calendar-toggle');
+    assert.equal(await page.locator('#cycle-grid [data-phase=forecast]').count(), 0);
 
     const cell = date => page.locator('#cycle-grid [data-date="' + date + '"]');
     async function selectDate(date) {
@@ -113,7 +199,11 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await read(journalKey), null);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
-    assert.equal(await page.locator('#cycle-ring, #cycle-ring-toggle').count(), 0);
+    await click('cycle-ring-toggle');
+    assert.equal(await text('cycle-ring-countdown'), '已过预计经期 3 天');
+    assert.equal(await text('cycle-ring-phase'), '等待下次经期');
+    assert.equal(await page.locator('[data-marker=today]').getAttribute('data-date'), '2026-11-25');
+    await click('cycle-calendar-toggle');
     const day = cell('2026-11-25');
     assert.match(await day.getAttribute('aria-label'), /11月25日.*预测经期/);
     assert.equal(await day.getAttribute('data-spotting'), 'true');
@@ -209,6 +299,11 @@ const server = http.createServer(async (req, res) => {
     assert.match(await page.locator('#cycle-note').inputValue(), /修改后的测试备注/);
     assert.equal(await cell('2026-11-25').getAttribute('data-spotting'), 'true');
     assert.equal(await page.locator('.cycle-panel').first().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 255, 255)');
+    await click('cycle-ring-toggle');
+    assert.equal(await text('cycle-ring-phase'), '月经期');
+    assert.equal(await text('cycle-ring-day'), '周期第 1 天');
+    assert.equal(await page.locator('.cycle-ring-arc').count(), 4);
+    await click('cycle-calendar-toggle');
 
     await click('tab-account');
     const downloadPromise = page.waitForEvent('download');
@@ -264,7 +359,7 @@ const server = http.createServer(async (req, res) => {
     await pill('sex', '有（未注明保护情况）（旧记录）').click();
     assert.equal((await read(key)).entries['2026-11-23'].sex, undefined);
     assert.deepEqual(errors, []);
-    console.log('PASS inline switches, spotting in calendar and history, prediction, single-column layout, and offline backups');
+    console.log('PASS cycle ring, responsive layout, theme tokens, date links, calendar, records, history, and offline backups');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
