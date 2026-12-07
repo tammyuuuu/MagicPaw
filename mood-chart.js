@@ -3,7 +3,7 @@
 
   const HOUR = 3600000;
   const DAY = 24 * HOUR;
-  const DAYS = [1, 3, 7, 14, 30, 90];
+  const DAYS = [1, 7, 30];
   const ALL = DAYS.length;
   const GAP = 48 * HOUR;
   const model = window.PawMoodData;
@@ -20,6 +20,9 @@
     const plot = $('mood-plot');
     const points = $('mood-chart-points');
     const lines = $('mood-chart-lines');
+    const ranges = [...document.querySelectorAll('.mood-chart-controls button')].map(button => ({
+      button, index: button.dataset.days === 'all' ? ALL : DAYS.indexOf(Number(button.dataset.days))
+    }));
     const pointers = new Map();
     let entries = [];
     let end = Date.now();
@@ -110,12 +113,9 @@
         return element;
       });
       $('mood-chart-dates').replaceChildren(...ticks);
-      const windowLabel = level === ALL ? '全部' : DAYS[level] + '天';
-      if ($('mood-chart-window').textContent !== windowLabel) $('mood-chart-window').textContent = windowLabel;
+      for (const {button, index} of ranges) button.setAttribute('aria-pressed', String(index === level));
       $('mood-chart-prev').disabled = level === ALL || end <= minEnd();
       $('mood-chart-next').disabled = level === ALL || followNow;
-      $('mood-chart-in').disabled = level === 0;
-      $('mood-chart-out').disabled = level === ALL;
       if (selectedId) select(visible.find(entry => entry.id === selectedId) ?? null);
     }
 
@@ -138,7 +138,6 @@
     }
 
     function zoomTo(nextLevel) {
-      nextLevel = clamp(nextLevel, 0, ALL);
       const selected = entries.find(entry => entry.id === selectedId);
       const nextSpan = spanAt(nextLevel);
       const nextEnd = selected
@@ -150,10 +149,7 @@
     $('mood-chart-prev').onclick = () => setWindow(end - span * 0.75);
     $('mood-chart-next').onclick = () => setWindow(end + span * 0.75);
     $('mood-chart-now').onclick = () => setWindow(Date.now());
-    $('mood-chart-in').onclick = () => zoomTo(level - 1);
-    $('mood-chart-out').onclick = () => zoomTo(level + 1);
-    $('mood-chart-day').onclick = () => zoomTo(0);
-    $('mood-chart-all').onclick = () => zoomTo(ALL);
+    for (const {button, index} of ranges) button.onclick = () => zoomTo(index);
 
     function closestLevel(target, initialLevel) {
       let best = initialLevel;

@@ -198,8 +198,18 @@
 .mood-result-options .mood-chip { padding-inline: 4px; }
 #mood-decision-form .field-label { margin: 9px 0 4px; }
 #mood-decisions .mood-row { padding: 6px 0; }
-#mood-decisions .mood-row-actions { gap: 10px; }
+#mood-decisions .mood-note { margin-top: 0; }
+.mood-decision-footer, .mood-decision-meta { display: flex; align-items: center; gap: 6px; }
+.mood-decision-footer { justify-content: space-between; }
+.mood-decision-meta {
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#mood-decisions .mood-row-actions { flex-wrap: nowrap; gap: 8px; flex: none; }
 #mood-decisions .mood-row-actions button { min-height: 32px; padding: 4px 0; }
+#mood-session-title { margin-bottom: 4px; }
 .mood-pick span:last-child { text-wrap: balance; }
 .mood-symbol {
   width: 16px;
@@ -212,10 +222,37 @@
   stroke-linejoin: round;
 }
 .mood-label { display: inline-flex; align-items: center; vertical-align: middle; gap: 2px; }
-.mood-chart-controls { display: flex; justify-content: center; align-items: center; gap: 5px; }
-.mood-chart-controls button { min-width: 32px; min-height: 32px; padding: 2px 6px; }
-.mood-chart-controls button:disabled, .mood-chart-axis button:disabled { opacity: .42; cursor: default; }
-#mood-chart-window { min-width: 3.4em; text-align: center; color: #79666d; font-size: 12px; }
+#mood .mood-chart-heading { flex-wrap: nowrap; gap: 5px; margin-bottom: 6px; }
+.mood-chart-heading h3 { white-space: nowrap; }
+.mood-chart-tools, .mood-chart-controls { display: flex; align-items: center; gap: 3px; }
+.mood-chart-controls {
+  padding: 2px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--active) 14%, Canvas);
+}
+.mood-chart-controls button {
+  min-height: 33px;
+  border-radius: 9px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 12px;
+}
+.mood-chart-controls button[aria-pressed=true] {
+  background: Canvas;
+  color: var(--title);
+  font-weight: 600;
+}
+#mood-chart-now { display: grid; place-items: center; width: 32px; min-height: 36px; padding: 0; color: var(--title); }
+#mood-chart-now svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.mood-chart-axis button:disabled { opacity: .42; cursor: default; }
+@media (max-width: 350px) {
+  .mood-chart-controls { gap: 1px; }
+  .mood-chart-controls button { padding-inline: 6px; font-size: 11px; }
+  .mood-chart-heading h3 { font-size: 14px; }
+  #mood-chart-now { width: 29px; }
+  .mood-decision-meta { gap: 4px; font-size: 11px; }
+}
 .mood-plot-layout {
   display: grid;
   grid-template-columns: 19px minmax(0, 1fr);

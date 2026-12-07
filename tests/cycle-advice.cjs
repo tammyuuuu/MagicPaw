@@ -39,6 +39,7 @@ assert.notEqual(forDay(date, undefined, {bodyFeeling: '不适'}).activity, gener
 assert.notEqual(forDay(date, undefined, {energy: '偏低'}).sleep, general.sleep);
 assert.notEqual(forDay(date, undefined, {}, '过度兴奋').sleep, general.sleep);
 assert.equal(forDay(date, 'period', {moods: ['焦虑']}).emotion, personal.emotion);
+assert.equal(forDay(date, 'period', {}, '不爽').emotion, personal.emotion);
 assert.notEqual(forDay(date, 'period', {moods: ['焦虑']}, '开心').emotion, personal.emotion);
 assert.deepEqual(forDay(date, undefined, {note: '随手记'}), general);
 assert(forDay('1969-12-31', 'period').diet);

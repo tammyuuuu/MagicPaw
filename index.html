@@ -467,13 +467,19 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
 <section id="mood" role="tabpanel" aria-labelledby="tab-mood" hidden>
   <div id="mood-overview">
     <section class="journal-panel" aria-labelledby="mood-curve-title">
-      <div class="page-heading"><h3 id="mood-curve-title">心情曲线</h3><button type="button" class="text-button" id="mood-chart-now">回到现在</button></div>
-      <div class="mood-chart-controls" role="group" aria-label="曲线时间范围">
-        <button type="button" class="mood-chip" id="mood-chart-day" aria-label="显示一天">1天</button>
-        <button type="button" class="mood-chip" id="mood-chart-in" aria-label="减少天数">−</button>
-        <span id="mood-chart-window" aria-live="polite"></span>
-        <button type="button" class="mood-chip" id="mood-chart-out" aria-label="增加天数">+</button>
-        <button type="button" class="mood-chip" id="mood-chart-all" aria-label="显示全部记录">全部</button>
+      <div class="page-heading mood-chart-heading">
+        <h3 id="mood-curve-title">心情曲线</h3>
+        <div class="mood-chart-tools">
+          <div class="mood-chart-controls" role="group" aria-label="曲线时间范围">
+            <button type="button" data-days="1" aria-pressed="false">1天</button>
+            <button type="button" data-days="7" aria-pressed="true">7天</button>
+            <button type="button" data-days="30" aria-pressed="false">30天</button>
+            <button type="button" data-days="all" aria-pressed="false">全部</button>
+          </div>
+          <button type="button" id="mood-chart-now" aria-label="回到现在" title="回到现在">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 2v4m0 8v4M2 10h4m8 0h4"/><circle cx="10" cy="10" r="1"/></svg>
+          </button>
+        </div>
       </div>
       <div class="mood-plot-layout">
         <ol id="mood-chart-labels" aria-label="心情状态，从高到低"></ol>
@@ -493,10 +499,6 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     <section class="journal-panel" aria-labelledby="mood-entry-title">
       <div class="page-heading"><h3 id="mood-entry-title">记下此刻</h3></div>
       <div id="mood-emotions" class="mood-emotions" role="group" aria-label="点按一种心情立即记录"></div>
-      <details id="mood-entry-extra">
-        <summary>添加备注（选填）</summary>
-        <textarea id="mood-note" aria-label="心情备注" rows="2" maxlength="1000"></textarea>
-      </details>
     </section>
     <section class="journal-panel mood-entry-links" aria-label="情绪调节与决策缓冲">
       <button type="button" id="mood-guide-open"><span>调整一下心情</span><span aria-hidden="true">›</span></button>
@@ -562,12 +564,6 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
       </div>
       <div id="mood-guide-check" hidden>
         <ul class="mood-prompts" id="mood-event-reminders" hidden></ul>
-        <ul class="mood-prompts">
-          <li><strong>事实</strong> 实际发生了什么？</li>
-          <li><strong>解释</strong> 我怎么理解这件事？还有别的可能吗？</li>
-          <li><strong>感受</strong> 我现在是什么感觉？</li>
-          <li><strong>行动</strong> 我想做什么？可以晚一点决定吗？</li>
-        </ul>
         <label class="field-label" for="mood-card-choice">选一张调节卡片</label>
         <select id="mood-card-choice"></select>
         <div id="mood-card-preview" class="mood-callout"></div>
@@ -607,10 +603,10 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
         <p id="mood-result-status" class="mood-status" role="status"></p>
       </form>
     </div>
-    <details class="journal-panel" id="mood-session-history">
-      <summary>调节记录</summary>
+    <section class="journal-panel" id="mood-session-history" aria-labelledby="mood-session-title">
+      <h3 id="mood-session-title">调节记录</h3>
       <div id="mood-sessions"></div>
-    </details>
+    </section>
   </section>
   <dialog class="mood-dialog" id="mood-entry-dialog" aria-labelledby="mood-editor-title">
     <form class="modal-panel" id="mood-editor">

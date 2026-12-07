@@ -5,7 +5,7 @@
   const {today, shift, validDate} = window.PawCycleData;
   const states = [
     {id: 'distressed', label: '好难受', mark: 'M5 5l6 6m0-6-6 6'},
-    {id: 'unhappy', label: '一般不爽', mark: 'M4 8h8'},
+    {id: 'unhappy', label: '不爽', mark: 'M4 8h8'},
     {id: 'neutral', label: '无事发生', mark: 'M11.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0'},
     {id: 'happy', label: '开心', mark: 'M4 6l4 4 4-4'},
     {id: 'excited', label: '过度兴奋', mark: 'M4 8h8M8 4v8'}

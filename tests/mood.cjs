@@ -47,7 +47,14 @@ async function run() {
     const accept = () => page.once('dialog', dialog => dialog.accept());
     const points = at('#mood-chart-points button');
     const point = state => at('#mood-chart-points [data-state="' + state + '"]');
-    const range = () => at('#mood-chart-window').textContent();
+    const rangeButtons = at('.mood-chart-controls button');
+    const range = () => at('.mood-chart-controls [aria-pressed=true]').textContent();
+    const showRange = async days => {
+      const control = at('.mood-chart-controls [data-days="' + days + '"]');
+      await control.click();
+      await page.waitForFunction(days => document.querySelector('.mood-chart-controls [aria-pressed=true]')?.dataset.days === days,
+        String(days));
+    };
     const count = amount => page.waitForFunction(amount => document.querySelectorAll('.mood-point').length === amount, amount);
     const fullWidth = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
@@ -59,6 +66,8 @@ async function run() {
     assert(await at('#cycle').isVisible());
     await click('#tab-mood');
     assert.equal(await range(), '7天');
+    assert.deepEqual(await rangeButtons.allTextContents(), ['1天', '7天', '30天', '全部']);
+    assert.equal(await at('#mood-chart-now svg').count(), 1);
     assert.equal(await at('#mood-overview > section').count(), 4);
     assert.equal(await at('#mood-calendar').count(), 0);
     assert(await fullWidth());
@@ -68,10 +77,16 @@ async function run() {
     assert.match(await at('#mood-chart-dates span').first().textContent(), /^\d+\/\d+$/);
     assert.equal(await at('#mood-chart-lines line').count(), 0, 'empty plot has no gridlines');
 
-    await click('#mood-entry-extra summary');
-    await at('#mood-note').fill('测试备注');
+    assert.equal(await at('[aria-labelledby=mood-entry-title] :is(details, textarea, input)').count(), 0);
     await named('开心').tap();
     assert.match(await at('#mood-toast').textContent(), /已记录/);
+    assert.equal((await read()).entries[0].note, '');
+    await page.evaluate(() => {
+      const {data, raw} = PawMoodData.read();
+      data.entries[0].note = '测试备注';
+      PawMoodData.save(data, raw);
+      PawMood.render();
+    });
     await page.clock.setFixedTime(new Date('2026-12-07T13:00:00+08:00'));
     await named('好难受').tap();
     await count(2);
@@ -101,14 +116,12 @@ async function run() {
     await add('2026-12-01T09:00', 'neutral');
     await add('2026-11-26T09:00', 'excited');
     await count(3);
-    await click('#mood-chart-day');
-    await page.waitForFunction(() => document.getElementById('mood-chart-window').textContent === '1天');
-    await click('#mood-chart-all');
+    await showRange(1);
+    await showRange('all');
     await count(4);
-    for (const level of ['90天', '30天', '14天', '7天']) {
-      await click('#mood-chart-in');
-      await page.waitForFunction(level => document.getElementById('mood-chart-window').textContent === level, level);
-    }
+    await showRange(30);
+    await count(4);
+    await showRange(7);
     assert(await at('.mood-gap').count());
     await click('#mood-chart-prev');
     await point('excited').waitFor();
@@ -127,33 +140,24 @@ async function run() {
     await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
     await point('excited').waitFor();
     await click('#mood-chart-now');
-    await click('#mood-chart-in');
+    await showRange(1);
     await count(2);
-    assert.equal(await range(), '3天');
-    await click('#mood-chart-in');
-    await page.waitForFunction(() => document.getElementById('mood-chart-window').textContent === '1天');
     assert.match(await at('#mood-chart-dates span').first().textContent(), /^\d{2}:\d{2}$/);
-    for (const level of ['3天', '7天', '14天', '30天', '90天', '全部']) {
-      await click('#mood-chart-out');
-      await page.waitForFunction(level => document.getElementById('mood-chart-window').textContent === level, level);
-    }
+    await showRange('all');
     await count(4);
     assert(Math.abs(await left(point('excited'))) < 0.001, 'all fits the oldest record');
     assert(await at('#mood-chart-prev').isDisabled());
-    for (const level of ['90天', '30天', '14天', '7天']) {
-      await click('#mood-chart-in');
-      await page.waitForFunction(level => document.getElementById('mood-chart-window').textContent === level, level);
-    }
+    await showRange(7);
     await count(3);
     assert.equal((await read()).entries.length, 4);
     const center = Math.round(bounds.x + bounds.width / 2);
     const fingers = distance => [{x:center-distance,y,id:0}, {x:center+distance,y,id:1}];
-    await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:fingers(28)});
-    for (const distance of [34, 45, 56]) {
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:fingers(22)});
+    for (const distance of [33, 49, 70]) {
       await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:fingers(distance)});
     }
     await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
-    await page.waitForFunction(() => document.getElementById('mood-chart-window').textContent === '3天');
+    await page.waitForFunction(() => document.querySelector('.mood-chart-controls [aria-pressed=true]')?.dataset.days === '1');
     await page.reload();
     await click('#tab-mood');
     await count(3);
@@ -194,7 +198,7 @@ async function run() {
     await named('关闭', '#mood-cards-dialog').click();
     await named('我的试用卡片', '#mood-favorite-shortcuts').click();
     assert.deepEqual(await at('#mood-guide-states button > span:last-child').allTextContents(),
-      ['好难受', '一般不爽', '无事发生', '开心', '过度兴奋']);
+      ['好难受', '不爽', '无事发生', '开心', '过度兴奋']);
     assert.equal(await at('#mood-guide-states [aria-pressed=true]').getAttribute('data-state'), 'distressed');
     await named('开始调节').click();
     assert.equal(await at('#mood-guide-title').textContent(), '发生了什么？');
@@ -225,6 +229,8 @@ async function run() {
       state:'neutral', action:'晚点重看草稿'});
     await click('#mood-decisions-back');
     await click('#mood-guide-reflect');
+    assert.equal(await at('#mood-guide-check .mood-prompts').count(), 1);
+    assert.equal(await at('#mood-guide-check .mood-prompts:not(#mood-event-reminders)').count(), 0);
     assert.match(await at('#mood-event-reminders').textContent(), /整体看法.*希望什么有所改变/);
     assert.match(await at('#mood-card-preview').textContent(), /去喝一杯水/);
     await named('采用建议').click();
@@ -247,7 +253,8 @@ async function run() {
     assert.match(await at('#mood-toast').textContent(), /本次调节已保存/);
     await page.waitForFunction(() => !document.getElementById('mood-toast').textContent);
     await click('#mood-guide-open');
-    await click('#mood-session-history summary');
+    assert(await at('#mood-sessions article').first().isVisible());
+    assert.equal(await at('#mood-session-history summary').count(), 0);
     assert.match(await at('#mood-sessions').textContent(), /好难受 → 无事发生/);
     await click('#mood-guide-exit');
     assert.equal((await read()).sessions[0].before, 'distressed', 'uses latest saved mood');
@@ -279,6 +286,7 @@ async function run() {
     assert(await at('#mood-decision-page').isVisible());
     assert.equal(await at('#mood-decision-states .mood-pick').count(), 5);
     assert.deepEqual(await at('#mood-decisions .mood-note').allTextContents(), ['晚点重看草稿', '旧决定', '旧暂存']);
+    assert.match(await at('#mood-decisions article').filter({hasText:'旧暂存'}).locator('.mood-label').textContent(), /不爽/);
     assert.doesNotMatch(await at('#mood-decision-page').textContent(), /重新评估|已放弃|已搁置|计划重看/);
     const oldRow = at('#mood-decisions article').filter({hasText:'旧决定'});
     await oldRow.getByRole('button', {name:'编辑'}).click();
@@ -325,11 +333,22 @@ async function run() {
     assert.equal((await read()).sessions.length, 2);
     console.log('PASS regulation resume, inline decision CRUD and legacy history, custom card CRUD and favorites');
 
-    for (const width of [320, 390, 600, 1024]) {
+    for (const width of [280, 320, 390, 600, 1024]) {
       await page.setViewportSize({width, height:740});
       assert(await fullWidth(), 'no page overflow at ' + width);
+      assert(await at('.mood-chart-heading').evaluate(row => {
+        const bounds = row.getBoundingClientRect();
+        const title = row.querySelector('h3').getBoundingClientRect();
+        const tools = row.querySelector('.mood-chart-tools').getBoundingClientRect();
+        return title.right <= tools.left && tools.right <= bounds.right + 1 && title.top < tools.bottom && tools.top < title.bottom;
+      }), 'chart controls share the title row at ' + width);
       await click('#mood-decisions-open');
       assert(await fullWidth(), 'no decision page overflow at ' + width);
+      assert(await at('.mood-decision-footer').evaluateAll(rows => rows.every(row => {
+        const bounds = row.getBoundingClientRect();
+        const [meta, actions] = [...row.children].map(child => child.getBoundingClientRect());
+        return meta.right <= actions.left && actions.right <= bounds.right + 1 && meta.top < actions.bottom && actions.top < meta.bottom;
+      })), 'decision metadata and actions share a row at ' + width);
       await click('#mood-decisions-back');
       await click('#mood-entry-add');
       const dialog = await at('#mood-entry-dialog').boundingBox();

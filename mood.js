@@ -134,13 +134,8 @@
 
   function saveQuickEntry(state) {
     const createdAt = now();
-    const entry = {
-      id: newId(), createdAt, date: model.dateOf(createdAt), state,
-      note: $('mood-note').value.trim()
-    };
+    const entry = {id: newId(), createdAt, date: model.dateOf(createdAt), state, note: ''};
     if (!commit(draft => draft.entries.push(entry))) return;
-    $('mood-note').value = '';
-    $('mood-entry-extra').open = false;
     toast(['已记录 · ', moodLabel(state)]);
   }
 
@@ -331,9 +326,13 @@
         $('mood-decision-save').focus();
         toast('决定已删除。');
       }, 'text-button danger'));
-      const meta = node('p', undefined, 'muted');
-      meta.append(moodLabel(decision.state), ' · ' + formatDateTime(decision.createdAt));
-      row.append(node('p', decision.action, 'mood-note'), meta, actions);
+      const time = node('time', formatDateTime(decision.createdAt));
+      time.dateTime = decision.createdAt;
+      const meta = node('div', undefined, 'mood-decision-meta');
+      meta.append(moodLabel(decision.state), time);
+      const footer = node('div', undefined, 'mood-decision-footer');
+      footer.append(meta, actions);
+      row.append(node('p', decision.action, 'mood-note'), footer);
       list.append(row);
     }
   }
@@ -679,8 +678,6 @@
       toast('清除失败。' + error.message, true);
       return;
     }
-    $('mood-note').value = '';
-    $('mood-entry-extra').open = false;
     render();
     setDecisionForm();
     toast('本机的心情数据已清除。');
