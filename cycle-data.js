@@ -184,7 +184,7 @@
     }
     const patterns = [];
     for (const [window, windows] of Object.entries(groups)) {
-      for (const key of ['symptoms', 'moods', 'mucus', ...Object.keys(stateChoices), 'sharedMood']) {
+      for (const key of ['symptoms', 'mucus', ...Object.keys(stateChoices), 'sharedMood']) {
         const counts = new Map();
         let recorded = 0;
         for (const rows of windows) {

@@ -21,96 +21,46 @@
   const phaseLabels = {
     period: '实际经期', forecast: '预测经期', ovulation: '预计易孕窗口', 'ovulation-day': '预计排卵日'
   };
-  const viewKey = 'paw-cycle-view';
   const ringCenter = 130;
   const ringRadius = 96;
   const fullCircle = 2 * Math.PI;
   const within = (date, range) => range && range.start <= date && date <= range.end;
-  const readView = () => {
-    try { return localStorage.getItem(viewKey) === 'calendar' ? 'calendar' : 'ring'; }
-    catch (_) { return 'ring'; }
-  };
 
   let selected = today();
   let screen = 'main';
-  let view = readView();
+  let view = 'calendar';
   let ring, openPhase;
   let now, storage, summary, spottingDates;
   let dailyMoods;
   const spottingLabel = '淋漓 / 点滴出血';
-  const choiceFields = Object.keys(choices);
-  const multiChoiceFields = new Set(['symptoms', 'moods']);
-  const entryFields = [...choiceFields, 'note'];
-  const signalFields = ['temperature', ...Object.keys(signalChoices)];
+  const eventLabels = {flow: '经量', sex: '性行为'};
+  const eventFields = Object.keys(eventLabels);
+  const editorChoices = {...stateChoices, symptoms: [...choices.symptoms, ...legacyChoices.symptoms], bedtime: choices.bedtime};
   const expanded = new Set();
-  const fieldPanel = key => $(key === 'note' ? 'note-field' : key);
   const recordIcons = {
     flow: 'M8 2C6 5 3.5 7.5 3.5 10a4.5 4.5 0 0 0 9 0C12.5 7.5 10 5 8 2Z',
-    sex: 'M8 13.5 3 8.5C-1 4.5 4.5.5 8 5c3.5-4.5 9-.5 5 3.5Z',
-    symptoms: 'M1 8h3l2-4 3 8 2-4h4',
-    moods: 'M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM5.5 6h.1m4.8 0h.1M5.5 9.5q2.5 3 5 0',
-    bedtime: 'M7 2a6 6 0 1 0 7 8A6 6 0 0 1 7 2Z',
-    note: 'M4 2.5h8v11H4zM6 6h4M6 9h4'
+    sex: 'M8 13.5 3 8.5C-1 4.5 4.5.5 8 5c3.5-4.5 9-.5 5 3.5Z'
   };
-  const recordLabels = ['经量', '性行为', '身体症状', '心情', '入睡时间', '备注'];
   const bedtimeRanges = ['21:00—23:00', '23:00—01:00', '01:00—03:00'];
   const sexLabels = ['保护性行为', '无保护性行为'];
 
-  function choiceArt(key, index, legacy) {
-    const torso = '<path fill="url(#paint)" d="M10 5q6 4 12 0c3 4 4 7 2 11-2 4-1 7 2 11q-10 5-20 0c3-4 4-7 2-11-2-4-1-7 2-11Z"/>';
+  function sexArt(index, legacy) {
     const face = '<ellipse fill="url(#paint)" cx="16" cy="16" rx="12" ry="11.5"/><ellipse fill="#fff" opacity=".48" cx="11" cy="9" rx="4" ry="1.8"/>';
-    const cheeks = '<ellipse fill="#df907f" opacity=".36" cx="8.5" cy="18" rx="2.5" ry="1.6"/><ellipse fill="#df907f" opacity=".36" cx="23.5" cy="18" rx="2.5" ry="1.6"/>';
-    const mark = '<path fill="#fff3fc" d="m17 16-4 6h3l-1 4 5-6h-3Z"/>';
-    const symptomArt = [
-      torso + mark,
-      torso + '<path d="M16 8q-3 4 0 8t0 8" fill="none" stroke="#eee4fc" stroke-width="2" stroke-dasharray="2 2"/><circle cx="16" cy="23" r="3.5" fill="#946ab6"/>',
-      face + '<path fill="#9674b6" d="M4 15a12 12 0 1 1 24 0c-5 0-9-2-12-6-2 4-7 6-12 6Z"/><path fill="#fff" d="m23 5-4 6h3l-1 4 5-6h-3Z"/>',
-      torso + '<circle cx="12" cy="15" r="4" fill="#f3e9fc"/><circle cx="20" cy="15" r="4" fill="#f3e9fc"/>',
-      torso + '<ellipse fill="#eee1fa" cx="16" cy="21" rx="6.5" ry="4.5"/><circle cx="16" cy="20" r="1" fill="#9875b5"/>',
-      face + '<path d="M8 16q2 2 4 0m8 0q2 2 4 0" stroke="#77568f" stroke-width="1.5" fill="none"/><ellipse cx="16" cy="22" rx="3" ry="2" fill="#9e7dbc"/>',
-      face + '<circle cx="10" cy="17" r="2.7" fill="#ab77bf"/><circle cx="21" cy="13" r="2" fill="#ab77bf"/><circle cx="22" cy="21" r="1.5" fill="#ab77bf"/>',
-      '<path fill="url(#paint)" d="M16 3C12 9 6 15 6 21a10 9 0 0 0 20 0c0-6-6-12-10-18Z"/><ellipse cx="12" cy="21" rx="2.1" ry="4" fill="#fff" opacity=".58"/>'
-    ];
-    const expressions = [
-      'M9 14l2-2 2 2m6 0 2-2 2 2M11 18q5 10 10 0Z',
-      'M11 14v1m10-1v1M11 19q5 6 10 0',
-      'M9 15q2 2 4 0m6 0q2 2 4 0M13 20q3 3 6 0',
-      'M9 13l4 2m10-2-4 2M12 22q4-6 8 0',
-      'M9 16q1-4 4-3m6 0q3-1 4 3M12 21l3-1 2 2 3-1',
-      'M9 12l4 3m10-3-4 3M12 22q4-5 8 0',
-      'M10 15v1m12-1v1M13 22q3-3 6 0',
-      'M9 15q2 1 4-2m6 0q2 3 4 2M12 23q4-5 8 0'
-    ];
     const heart = '<path fill="url(#paint)" d="M16 28C12 25 3 20 3 12a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 8-9 13-13 16Z"/><ellipse fill="#fff" opacity=".48" cx="9" cy="11" rx="2.8" ry="1.6" transform="rotate(-36 9 11)"/>';
-    const palettes = {sex:['#ffe3ee','#dc86aa'], symptoms:['#eee2fa','#b294d2'], moods:['#fff6ce','#edbe69'],
-      bedtime:['#ede1fa','#a581ce']};
-    const [light, dark] = palettes[key];
-    const id = 'cycle-art-' + key + '-' + index;
+    const id = 'cycle-art-sex-' + index;
     const shield = '<path fill="#fff3f8" d="M20 12q3 0 6-2l4 2v5q0 5-5 7-5-2-5-7Z"/><path d="m22 16 2 2 3-4" fill="none" stroke="#ac547d" stroke-width="1.6" stroke-linecap="round"/>';
-    let art = face;
-    if (key === 'bedtime') {
-      art = '<path fill="url(#paint)" d="M15 4a12 12 0 1 0 13 16A12 12 0 0 1 15 4Z"/>' +
-        '<path fill="#ae8ed1" d="M23 3l1.4 3.6L28 8l-3.6 1.4L23 13l-1.4-3.6L18 8l3.6-1.4Z"/>';
-      if (index >= 1) art += '<circle cx="29" cy="13" r="1.4" fill="#ad8ed0"/>';
-      if (index === 2) art += '<circle cx="29" cy="4" r="1.2" fill="#ad8ed0"/>';
-    } else if (!legacy && key === 'sex') art = heart + (index === 0 ? shield : '<circle cx="22" cy="19" r="5" fill="#fff1f7"/><circle cx="22" cy="19" r="2" fill="#d482a4"/>');
-    else if (!legacy && key === 'symptoms') art = symptomArt[index];
-    else if (!legacy && key === 'moods') {
-      art = face + cheeks + '<path d="' + expressions[index] + '" fill="none" stroke="#855839" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-      if (index === 7) art += '<path fill="#8db6ca" d="M11 17q-4 5 0 6 4-1 0-6Z"/>';
-    }
+    const art = legacy ? face : heart + (index === 0 ? shield :
+      '<circle cx="22" cy="19" r="5" fill="#fff1f7"/><circle cx="22" cy="19" r="2" fill="#d482a4"/>');
     return '<svg class="cycle-choice-art" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="' + id +
-      '" x2=".8" y2="1"><stop stop-color="' + light + '"/><stop offset="1" stop-color="' + dark +
-      '"/></linearGradient></defs>' + art.replaceAll('#paint', '#' + id) + '</svg>';
+      '" x2=".8" y2="1"><stop stop-color="#ffe3ee"/><stop offset="1" stop-color="#dc86aa"/></linearGradient></defs>' +
+      art.replaceAll('#paint', '#' + id) + '</svg>';
   }
 
   function dayIcons(fields) {
     const row = make('span', '', 'cycle-day-icons');
     row.setAttribute('aria-hidden', 'true');
     const ns = 'http://www.w3.org/2000/svg';
-    const visibleFields = fields.slice(0, 3);
-    if (fields.includes('bedtime') && !visibleFields.includes('bedtime')) visibleFields[2] = 'bedtime';
-    for (const key of visibleFields) {
+    for (const key of fields) {
       const icon = document.createElementNS(ns, 'svg');
       icon.setAttribute('viewBox', '0 0 16 16');
       icon.dataset.kind = key;
@@ -119,7 +69,6 @@
       icon.append(path);
       row.append(icon);
     }
-    if (fields.length > 3) row.append(make('b', '+' + (fields.length - 3)));
     return row;
   }
 
@@ -135,7 +84,7 @@
     notify('save-status');
     render();
     if (focusDay) {
-      const target = view === 'calendar' ? $('grid').querySelector('[aria-pressed=true]') : $('record-heading');
+      const target = view === 'calendar' ? $('grid').querySelector('[aria-pressed=true]') : $('state-heading');
       target?.focus({preventScroll:true});
     }
   }
@@ -143,7 +92,7 @@
   function dayButton(date) {
     const state = phase(summary, date);
     const entry = date <= now ? storage?.data.entries[date] : null;
-    const fields = entryFields.filter(key => entry?.[key]?.length);
+    const fields = eventFields.filter(key => entry?.[key]?.length);
     const isToday = date === now;
     const button = make('button', '', 'cycle-day');
     button.type = 'button';
@@ -151,13 +100,7 @@
     button.dataset.phase = state;
     if (entry?.spotting) button.dataset.spotting = 'true';
     button.setAttribute('aria-label', [format(date, true), isToday && '今天', phaseLabels[state],
-      entry?.spotting && spottingLabel, ...fields.map(key => recordLabels[entryFields.indexOf(key)])].filter(Boolean).join('，'));
-    if (signalFields.some(key => entry?.[key] !== undefined)) {
-      button.setAttribute('aria-label', button.getAttribute('aria-label') + '，身体信号');
-    }
-    if (entry?.bodyFeeling || entry?.energy || dailyMoods?.has(date)) {
-      button.setAttribute('aria-label', button.getAttribute('aria-label') + '，当日状态');
-    }
+      entry?.spotting && spottingLabel, ...fields.map(key => eventLabels[key])].filter(Boolean).join('，'));
     button.setAttribute('aria-pressed', String(date === selected));
     if (isToday) button.setAttribute('aria-current', 'date');
     button.onclick = () => changeDate(date, true);
@@ -276,7 +219,6 @@
 
   function showView(next) {
     view = next;
-    try { localStorage.setItem(viewKey, view); } catch (_) { /* The current view still works. */ }
     render();
   }
 
@@ -323,23 +265,20 @@
     $('end-hint').textContent = period ? '所选日期为最后一个经期日' : '请先在开始日打开经期开始开关';
     const entry = storage.data.entries[selected] || {};
     $('spotting').checked = !!entry.spotting;
-    const signals = panel.signalText(entry);
-    notify('signal-summary', signals);
-    $('signal-open').textContent = signals ? '编辑身体信号 ›' : '记录身体信号 ›';
-    for (const key of entryFields) {
+    for (const key of eventFields) {
       const value = entry[key];
       const open = !!value?.length || expanded.has(key);
       $(key + '-switch').checked = open;
-      fieldPanel(key).hidden = !open;
-      if (key === 'note') {
-        if ($('note').value !== (value || '')) $('note').value = value || '';
-        continue;
-      }
-      for (const button of $(key).querySelectorAll('button')) {
-        const pressed = multiChoiceFields.has(key) ? !!value?.includes(button.value) : value === button.value;
-        button.setAttribute('aria-pressed', String(pressed));
-        if (button.dataset.legacy) button.hidden = !pressed;
-      }
+      $(key).hidden = !open;
+      renderOptions(key, value);
+    }
+  }
+
+  function renderOptions(key, value) {
+    for (const button of $(key).children) {
+      const pressed = Array.isArray(value) ? value.includes(button.value) : value === button.value;
+      button.setAttribute('aria-pressed', String(pressed));
+      if (button.dataset.legacy) button.hidden = !pressed;
     }
   }
 
@@ -352,9 +291,7 @@
     if ($('temperature').value !== temperature) $('temperature').value = temperature;
     $('temperature-clear').hidden = !temperature;
     for (const key of Object.keys(signalChoices)) {
-      for (const button of $(key).children) {
-        button.setAttribute('aria-pressed', String(button.value === entry[key]));
-      }
+      renderOptions(key, entry[key]);
     }
   }
 
@@ -362,23 +299,18 @@
     const current = selected === now;
     $('state-heading').textContent = current ? '今日状态' : '当日状态';
     $('state-date').textContent = format(selected, selected.slice(0, 4) !== now.slice(0, 4));
-    $('daily-mood-label').textContent = current ? '今日心情' : '当日心情';
     const editable = !!storage && selected <= now;
     $('state-editor').hidden = !editable;
     notify('state-hint', !storage ? '经期数据读取失败。' : !editable ? '到这一天后可填写状态。' : '');
     if (!editable) return;
     const entry = storage.data.entries[selected] || {};
-    const note = $('state-note');
-    if (note.value !== (entry.note || '')) note.value = entry.note || '';
-    for (const key of Object.keys(stateChoices)) {
-      for (const button of $(key).children) button.setAttribute('aria-pressed', String(button.value === entry[key]));
-    }
-    const state = dailyMoods?.get(selected)?.state;
-    $('mood-hint').textContent = dailyMoods ? '同步心情页当天最新一条' : '心情数据读取失败';
-    for (const button of $('daily-mood').children) {
-      button.disabled = !dailyMoods;
-      button.setAttribute('aria-pressed', String(button.dataset.state === state));
-    }
+    for (const key of Object.keys(editorChoices)) renderOptions(key, entry[key]);
+    const legacyMood = entry.moods?.join('、');
+    notify('legacy-mood', legacyMood);
+    notify('legacy-note', entry.note);
+    $('legacy-mood-label').hidden = !legacyMood;
+    $('legacy-note-label').hidden = !entry.note;
+    $('legacy-state').hidden = !legacyMood && !entry.note;
   }
 
   const todayMood = () => {
@@ -491,7 +423,7 @@
 
   function render() {
     const date = today();
-    if (selected === now && date !== now && ![$('note'), $('state-note'), $('temperature')].includes(document.activeElement)) {
+    if (selected === now && date !== now && document.activeElement !== $('temperature')) {
       selected = date;
       expanded.clear();
     }
@@ -530,7 +462,7 @@
     $('calendar-toggle').setAttribute('aria-pressed', String(view === 'calendar'));
     if (view === 'ring') {
       renderRing();
-      panel.render(summary, storage?.data, selected, now, format, todayMood());
+      panel.render(summary, storage?.data, now, format, todayMood());
       renderStateEditor();
       renderSignals();
       return;
@@ -615,34 +547,30 @@
   }
 
   $('spotting').onchange = ({target}) => updateEntry('spotting', target.checked);
-  for (const [key, values] of Object.entries(stateChoices)) {
-    for (const value of values) {
-      const button = make('button', value);
+  for (const [key, values] of Object.entries({...editorChoices, ...signalChoices})) {
+    for (const [index, value] of values.entries()) {
+      const button = make('button');
       button.type = 'button';
       button.value = value;
-      button.onclick = () => updateEntry(key, storage?.data.entries[selected]?.[key] === value ? null : value);
+      button.append(make('span', value));
+      if (key === 'bedtime') button.append(make('small', bedtimeRanges[index]));
+      if (key === 'symptoms' && index >= choices.symptoms.length) {
+        button.dataset.legacy = 'true';
+        button.setAttribute('aria-label', value + '（旧记录）');
+        button.hidden = true;
+      }
+      button.onclick = () => {
+        const current = storage?.data.entries[selected]?.[key];
+        if (key === 'symptoms') {
+          const picked = new Set(current || []);
+          if (picked.has(value)) picked.delete(value);
+          else picked.add(value);
+          updateEntry(key, picked.size ? [...picked] : null);
+          if (button.hidden) $(key).focus();
+        } else updateEntry(key, current === value ? null : value);
+      };
       $(key).append(button);
     }
-  }
-  for (const state of mood.states) {
-    const button = make('button', '', 'mood-pick');
-    button.type = 'button';
-    button.dataset.state = state.id;
-    button.append(mood.symbolNode(state.id), make('span', state.label));
-    button.onclick = () => {
-      if (!storage || !dailyMoods || selected > today()) return;
-      const current = dailyMoods.get(selected);
-      if (current?.state === state.id && current.note &&
-        !window.confirm('这条心情附有备注。取消选择会同时移除这条记录和备注，确定取消？')) return;
-      try {
-        mood.toggleDayMood(selected, state.id, current);
-        render();
-      } catch (error) {
-        render();
-        notify('state-hint', '心情未保存。' + error.message);
-      }
-    };
-    $('daily-mood').append(button);
   }
   Object.assign($('temperature'), temperatureLimits);
   $('temperature').onchange = ({target}) => {
@@ -652,16 +580,7 @@
     $('temperature').focus({preventScroll: true});
     updateEntry('temperature', null);
   };
-  for (const [key, values] of Object.entries(signalChoices)) {
-    for (const value of values) {
-      const button = make('button', value);
-      button.type = 'button';
-      button.value = value;
-      button.onclick = () => updateEntry(key, storage?.data.entries[selected]?.[key] === value ? null : value);
-      $(key).append(button);
-    }
-  }
-  for (const key of entryFields) {
+  for (const key of eventFields) {
     $(key + '-switch').onchange = ({target}) => {
       if (target.checked) {
         expanded.add(key);
@@ -672,14 +591,7 @@
       }
     };
   }
-  // Wait for committed IME text so rendering never interrupts an active composition.
-  for (const input of [$('note'), $('state-note')]) {
-    input.oninput = event => {
-      if (!event.isComposing) updateEntry('note', event.target.value);
-    };
-    input.oncompositionend = event => updateEntry('note', event.target.value);
-  }
-  for (const key of choiceFields) {
+  for (const key of eventFields) {
     const values = [...choices[key], ...(legacyChoices[key] || [])];
     for (const [index, value] of values.entries()) {
       const button = make('button', '', 'cycle-option');
@@ -698,20 +610,12 @@
         button.append(drops);
       }
       const legacy = index >= choices[key].length;
-      if (key !== 'flow') button.innerHTML = choiceArt(key, index, legacy);
+      if (key === 'sex') button.innerHTML = sexArt(index, legacy);
       button.append(make('span', key === 'sex' && !legacy ? sexLabels[index] : value));
-      if (key === 'bedtime') button.append(make('small', bedtimeRanges[index]));
       button.onclick = () => {
         expanded.add(key);
         const current = storage?.data.entries[selected]?.[key];
-        if (multiChoiceFields.has(key)) {
-          const values = new Set(current || []);
-          if (values.has(value)) values.delete(value);
-          else values.add(value);
-          updateEntry(key, values.size ? [...values] : null);
-        } else {
-          updateEntry(key, current === value ? null : value);
-        }
+        updateEntry(key, current === value ? null : value);
         if (button.hidden) $(key + '-switch').focus();
       };
       $(key).append(button);
@@ -757,24 +661,10 @@
     panel.renderDetails(summary, storage?.data, now, format, todayMood());
     $('analysis-dialog').showModal();
   };
-  $('signal-open').onclick = () => {
-    showView('ring');
-    $('signals-heading').focus({preventScroll: true});
-    $('signals-heading').scrollIntoView({block: 'center'});
-  };
   $('state-open').onclick = () => {
     showView('ring');
     $('state-heading').focus({preventScroll: true});
     $('state-heading').scrollIntoView({block: 'center'});
-  };
-  $('quick-actions').onclick = event => {
-    const key = event.target.closest('button')?.dataset.record;
-    if (!key || !storage || selected > now) return;
-    if (key === 'symptoms') expanded.add(key);
-    showView('calendar');
-    const target = key === 'all' ? $('day-title') : fieldPanel(key).querySelector('button:not([hidden])');
-    target.focus({preventScroll: true});
-    target.scrollIntoView({block: 'center'});
   };
   $('history-open').onclick = () => { show('history'); $('history-back').focus(); };
   $('history-back').onclick = () => { show('main'); $('history-open').focus(); };
@@ -790,5 +680,10 @@
     if (!document.hidden && visible() && now !== today()) render();
   });
   setInterval(() => { if (visible() && now !== today()) render(); }, 30000);
-  window.PawCycle = {render};
+  function enter() {
+    screen = 'main';
+    showView('calendar');
+  }
+
+  window.PawCycle = {enter, render};
 })();

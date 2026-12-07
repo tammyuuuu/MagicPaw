@@ -40,6 +40,7 @@ assert.equal(earlySummary.cycles[0].baseline, null);
 assert.equal(earlySummary.cycles[2].baseline.start, starts[3]);
 assert.equal(earlySummary.cycles[2].lutealOffset, null, 'replay excludes signals from its own and later cycles');
 const recurring = earlySummary.patterns.find(pattern => pattern.item === '腹胀');
+assert(!earlySummary.patterns.some(pattern => pattern.key === 'moods'), 'legacy cycle moods are retained without contributing to patterns');
 assert.equal(recurring.count, 3, 'two days in one cycle count once');
 assert.equal(recurring.recorded, 3, 'missing days do not count as symptom absence');
 const dailyMoods = new Map();

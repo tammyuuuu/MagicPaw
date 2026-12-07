@@ -75,12 +75,9 @@
 
   function forDay(date, phase, entry = {}, mood) {
     const symptoms = new Set(entry.symptoms);
-    const legacyMood = new Set(entry.moods);
     const pain = ['腹痛', '腰痛', '腰酸', '头痛', '乳房胀痛'].some(value => symptoms.has(value));
-    const upset = mood ? ['好难受', '不爽'].includes(mood) :
-      ['焦虑', '低落', '悲伤', '生气', '烦躁', '敏感'].some(value => legacyMood.has(value));
-    const settled = mood ? ['开心', '无事发生'].includes(mood) :
-      ['开心', '放松', '平静'].some(value => legacyMood.has(value));
+    const upset = ['好难受', '不爽'].includes(mood);
+    const settled = ['开心', '无事发生'].includes(mood);
     const activeRules = [
       [symptoms.has('腹胀'), 'bloating'],
       [pain, 'pain'],

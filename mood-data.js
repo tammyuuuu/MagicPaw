@@ -141,22 +141,6 @@
     return days;
   }
 
-  function toggleDayMood(date, state, expected) {
-    const {data, raw} = read();
-    const current = latestByDate(data.entries).get(date);
-    if (JSON.stringify(current) !== JSON.stringify(expected)) throw Error('这天的心情已更新，请重试。');
-    if (current) {
-      const index = data.entries.indexOf(current);
-      if (current.state === state) data.entries.splice(index, 1);
-      else data.entries[index] = {...current, state};
-    } else {
-      const createdAt = date === today() ? new Date().toISOString() : new Date(date + 'T12:00:00').toISOString();
-      const id = window.crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
-      data.entries.push({id, createdAt, date, state, note: ''});
-    }
-    save(data, raw);
-  }
-
   window.PawMoodData = {KEY, states, stateFor, stateText, symbolNode, dateOf, situations, guides, methods, coolMethods,
-    events, empty, validate, read, save, today, shift, latestByDate, toggleDayMood};
+    events, empty, validate, read, save, today, shift, latestByDate};
 })();

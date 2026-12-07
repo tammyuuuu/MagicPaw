@@ -13,8 +13,6 @@
 #mood {
   width: 100%;
   min-width: 0;
-}
-:is(#mood, #cycle-daily-mood) {
   --mood-excited: #f3e8f5;
   --mood-happy: #faeee0;
   --mood-neutral: #edf2ec;

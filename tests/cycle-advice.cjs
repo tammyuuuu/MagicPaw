@@ -38,7 +38,7 @@ for (const stage of [...stages, undefined]) {
 assert.notEqual(forDay(date, undefined, {bodyFeeling: '不适'}).activity, general.activity);
 assert.notEqual(forDay(date, undefined, {energy: '偏低'}).sleep, general.sleep);
 assert.notEqual(forDay(date, undefined, {}, '过度兴奋').sleep, general.sleep);
-assert.equal(forDay(date, 'period', {moods: ['焦虑']}).emotion, personal.emotion);
+assert.equal(forDay(date, 'period', {moods: ['焦虑']}).emotion, forDay(date, 'period').emotion);
 assert.equal(forDay(date, 'period', {}, '不爽').emotion, personal.emotion);
 assert.notEqual(forDay(date, 'period', {moods: ['焦虑']}, '开心').emotion, personal.emotion);
 assert.deepEqual(forDay(date, undefined, {note: '随手记'}), general);

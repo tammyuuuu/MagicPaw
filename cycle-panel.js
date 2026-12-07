@@ -21,7 +21,7 @@
       info: '排卵后形成的黄体会分泌孕酮，基础体温有时略升。没有怀孕时，激素水平在下一次月经前下降。'
     }
   };
-  const fields = {symptoms: '症状', moods: '细分心情', mucus: '分泌物', bodyFeeling: '身体感受', energy: '精力',
+  const fields = {symptoms: '症状', mucus: '分泌物', bodyFeeling: '身体感受', energy: '精力',
     sharedMood: '心情等级'};
   const windows = {period: '实际经期', before: '实录经期前 5 天'};
 
@@ -29,14 +29,6 @@
     const node = document.createElement(tag);
     node.textContent = text;
     parent.append(node);
-  }
-
-  function renderList(target, items) {
-    target.replaceChildren();
-    for (const [label, description] of items) {
-      append(target, 'dt', label);
-      append(target, 'dd', description);
-    }
   }
 
   function renderLines(target, lines) {
@@ -158,12 +150,7 @@
     else $('prediction-report').textContent = '经期数据读取失败。';
   }
 
-  function signalText(entry) {
-    return [entry.temperature !== undefined && entry.temperature.toFixed(2) + ' °C',
-      entry.lh && '试纸' + entry.lh, entry.mucus && entry.mucus + '分泌物'].filter(Boolean).join('、');
-  }
-
-  function render(summary, data, selected, now, format, sharedMood) {
+  function render(summary, data, now, format, sharedMood) {
     const stage = model.stageFor(summary, now);
     const copy = phases[stage?.kind];
     $('state-stage').hidden = !stage;
@@ -176,14 +163,6 @@
       if (item.textContent !== text) item.textContent = text;
     }
 
-    const entry = selected <= now ? data?.entries[selected] || {} : {};
-    $('record-heading').textContent = selected === now ? '今日记录' : '当日记录';
-    $('record-date').textContent = format(selected, selected.slice(0, 4) !== now.slice(0, 4));
-    const items = !data ? [['状态', '经期数据读取失败。']] : selected > now ? [['状态', '未来日期可查看预测。']] :
-      [['身体症状', entry.symptoms?.join('、') || '未记录']];
-    if (entry.moods?.length) items.push(['细分心情', entry.moods.join('、')]);
-    renderList($('record-items'), items);
-    $('quick-actions').hidden = !data || selected > now;
     const signals = summary.current?.signals;
     const patterns = summary.patterns;
     const preview = signals?.reference ? '体温与试纸信号在时间上吻合。' :
@@ -196,5 +175,5 @@
     if ($('analysis-dialog').open) renderDetails(summary, data, now, format, sharedMood);
   }
 
-  window.PawCyclePanel = {phases, render, renderDetails, signalText};
+  window.PawCyclePanel = {phases, render, renderDetails};
 })();
