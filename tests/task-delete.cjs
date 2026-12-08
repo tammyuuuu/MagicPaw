@@ -153,7 +153,7 @@ async function checkLayout(browser,url){
     assert.equal(await page.locator('#reminder-date').textContent(),'后天');
     assert.equal(await page.locator('#event-tag').textContent(),'祝福');
     const heightWithEvent=await layout(false);
-    await page.locator('#event-title,#event-tag-text').evaluateAll(els=>els.forEach(el=>el.textContent='AnniversaryCelebration'.repeat(2)));
+    await page.locator('#event-title,.event-action > span').evaluateAll(els=>els.forEach(el=>el.textContent='AnniversaryCelebration'.repeat(2)));
     assert(await page.locator('.calendar-center').evaluate(el=>el.scrollWidth===el.clientWidth &&
       el.querySelector('#reminder-date').getBoundingClientRect().top>=el.getBoundingClientRect().top));
     await show([]);
@@ -162,10 +162,10 @@ async function checkLayout(browser,url){
     assert.equal(await layout(true),heightWithEvent);
   }
   const colors=()=>page.evaluate(()=>{
-    const css=selector=>getComputedStyle(document.querySelector(selector));
+    const css=selector=>{const node=document.querySelector(selector);return node?getComputedStyle(node):{};};
     const stamp=document.querySelector('.date-stamp');
     return [css('#reminder-date').borderTopColor,css('#event-tag svg').stroke,css('#date-empty').color,
-      css('#reminder-date').color,css('#event-tag').color,css('#event-tag').backgroundColor,stamp&&getComputedStyle(stamp).backgroundColor];
+      css('#reminder-date').color,css('.event-action').color,css('.event-action').backgroundColor,stamp&&getComputedStyle(stamp).backgroundColor];
   });
   const palettes=new Set();
   for(const asc of ['aries','taurus','gemini','cancer']){
@@ -194,4 +194,38 @@ async function checkLayout(browser,url){
   await page.click('#home-dates');
   assert(await page.locator('#date-new').isVisible());
   console.log('PASS compact date card, empty state, color inheritance, wrapping and two columns at 320, 390 and 768px');
+
+  await page.setViewportSize({width:320,height:568});
+  await show([{...event,repeat:true,actions:['祝福','送花','写卡片'],completed:{'2025-09-10':['送花']}}]);
+  const actions=page.locator('#event-tag button');
+  assert.deepEqual(await actions.allTextContents(),['祝福','送花','写卡片']);
+  const positions=await actions.evaluateAll(buttons=>buttons.map(button=>{
+    const {x,y,width}=button.getBoundingClientRect();
+    return {center:x+width/2,y};
+  }));
+  assert(positions.every((item,index)=>Math.abs(item.center-positions[0].center)<1&&
+    (index===0||item.y>positions[index-1].y)));
+  await actions.nth(1).click();
+  assert(await page.locator('#home').isVisible());
+  assert.deepEqual(await actions.allTextContents(),['祝福','心意送达','写卡片']);
+  assert.equal(await actions.nth(1).getAttribute('aria-pressed'),'true');
+  assert.notEqual(await actions.nth(1).locator('svg').evaluate(el=>getComputedStyle(el).fill),'none');
+  await actions.nth(1).click();
+  assert.deepEqual(await actions.allTextContents(),['祝福','送花','写卡片']);
+  assert.equal(await actions.nth(1).locator('svg').evaluate(el=>getComputedStyle(el).fill),'none');
+  await actions.nth(0).click();
+  await page.click('#reminder-link');
+  await page.locator('#dates-list .date-item').first().click();
+  const detail=page.locator('#date-detail-actions input');
+  assert(await detail.nth(0).isChecked());
+  await detail.nth(2).check();
+  await page.click('#tab-home');
+  assert.deepEqual(await actions.allTextContents(),['心意送达','送花','心意送达']);
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).importantDates[0],key);
+  assert.deepEqual(saved.actions,['祝福','送花','写卡片']);
+  assert.deepEqual(saved.completed,{'2025-09-10':['送花'],'2026-09-10':['祝福','写卡片']});
+  await page.clock.setFixedTime(new Date('2027-09-08T12:00:00'));
+  await page.reload();
+  assert.deepEqual(await actions.allTextContents(),['祝福','送花','写卡片']);
+  console.log('PASS independent home hearts, detail synchronization and repeated event history');
 }

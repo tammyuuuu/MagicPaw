@@ -87,9 +87,13 @@ body:has(#home:not([hidden])){position:fixed;inset:0;width:100%;height:100%;over
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
   overflow:hidden;max-height:3em;font-size:15px;line-height:1.5;color:#526c78;text-wrap:balance;
 }
-#event-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--event-bg,var(--blue))}
-#event-tag svg{flex:none;width:14px;height:14px;stroke:var(--event-accent,var(--active))}
-#event-tag span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#event-tag{display:flex;flex-direction:column;align-items:center;gap:4px}
+.event-action{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--event-bg,var(--blue))}
+.event-action svg{flex:none;width:14px;height:14px;stroke:var(--event-accent,var(--active))}
+.event-action[aria-pressed=true] svg{fill:var(--event-accent,var(--active))}
+.event-action span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-action:focus-visible{outline:2px solid var(--event-accent,var(--active));outline-offset:-2px}
+#reminder-link{align-self:flex-start;padding-inline:0;text-align:left}
 #date-empty{width:clamp(56px,16vw,76px);height:auto;color:var(--event-accent,var(--active))}
 #date-empty:not([hidden])~.event-title{max-width:min(100%,7em);font-size:14px}
 #cal-day-check .cal-pending{color:#81959f;background:transparent}
@@ -208,7 +212,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
 
 <div class="grid">
 <article class="card"><button class="draw-button" id="draw" aria-label="翻开今日塔罗牌"><h2>今日日运</h2><div id="small-card" class="mini-card"></div><div class="draw-copy"><div id="draw-caption" class="draw-caption">点击翻开</div><span id="draw-detail" class="draw-detail">今日指引</span></div></button><div class="home-actions"><button id="home-today">记录今天</button><button id="home-history">历史记录</button></div></article>
-<button class="card tile" id="home-dates">
+<article class="card tile" id="home-dates">
   <h2>重要日期</h2>
   <div class="calendar-center" id="date-body">
     <svg id="date-empty" hidden aria-hidden="true" viewBox="0 0 72 58" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -219,10 +223,10 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     </svg>
     <div class="reminder-date" id="reminder-date"></div>
     <div class="event-title" id="event-title"></div>
-    <span id="event-tag"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M10 17C8 16 2 11 2 7a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 18 7c0 4-6 9-8 10Z"/></svg><span id="event-tag-text"></span></span>
+    <div id="event-tag" hidden></div>
   </div>
-  <span class="link" id="reminder-link">查看日历 →</span>
-</button>
+  <button type="button" class="link" id="reminder-link">查看日历 →</button>
+</article>
 <div class="card tile bottom-tile"><h2>打卡计划</h2><div id="plan-list" class="plan-list"></div><div class="plan-foot"><button id="plan-edit">编辑</button><button id="plan-log">打卡记录</button></div></div>
 <div class="card tile bottom-tile" id="sleep-tile"><h2>睡眠打卡</h2><p class="muted">准备休息 · 夜醒 0 次</p></div>
 </div>
@@ -1019,6 +1023,49 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   function inputDateLabel(){const value=$('date-solar').value;if(!value)return '选择年月日';const [year,month,day]=value.split('-').map(Number);return $('remind-lunar').checked&&!$('remind-solar').checked?year+'年 '+lunarDateLabel(month,day):value+($('remind-lunar').checked?' / 阴历'+lunarDateLabel(month,day):'');}
   function ruleLabel(event){if(event.systems)return eventVariants(event).map(ruleLabel).join('；');const r=ruleFor(event);if(!r)return '';if(r.system==='weekday')return r.month+'月第'+r.nth+'个星期日 · 每年';if(r.system==='lunar')return '阴历 '+lunarDateLabel(r.month,r.day)+' · 每年';return (event.kind==='holiday'||event.repeat)?'公历 · 每年重复':'公历 · 仅此一次';}
   function pending(event,key){const complete=event.completed?.[key]||[];return (event.actions||[]).filter(a=>!complete.includes(a));}
+  function setEventAction(event,key,action,checked){
+    event.completed ??= {};
+    const done=new Set(event.completed[key]||[]);
+    if(checked)done.add(action);
+    else done.delete(action);
+    event.completed[key]=[...done];
+    save();
+    renderDates();
+  }
+  function renderHomeActions(chosen){
+    const list=$('event-tag');
+    const activeIndex=Array.from(list.children).indexOf(document.activeElement);
+    list.replaceChildren();
+    list.hidden=!chosen;
+    if(!chosen)return;
+    const {event,key}=chosen;
+    const actions=event.actions||[];
+    const done=event.completed?.[key]||[];
+    const heart='<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M10 17C8 16 2 11 2 7a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 18 7c0 4-6 9-8 10Z"/></svg>';
+    if(!actions.length){
+      const reminder=element('span',undefined,'event-action');
+      reminder.innerHTML=heart;
+      reminder.append(element('span','记得这一天'));
+      list.append(reminder);
+      return;
+    }
+    for(const action of actions){
+      const complete=done.includes(action);
+      const button=element('button',undefined,'event-action');
+      button.type='button';
+      button.title=action;
+      button.setAttribute('aria-label',complete?'心意送达 · '+action:action);
+      button.setAttribute('aria-pressed',String(complete));
+      button.innerHTML=heart;
+      button.append(element('span',complete?'心意送达':action));
+      button.onclick=click=>{
+        click.stopPropagation();
+        setEventAction(event,key,action,!complete);
+      };
+      list.append(button);
+    }
+    list.children[activeIndex]?.focus({preventScroll:true});
+  }
   function dateItems(base=calendarNow()){return state.importantDates.flatMap(original=>eventVariants(original).map(event=>{const key=occurrence(event,base);return {event,key,diff:key?dayNumber(key)-dayNumber(base):Infinity};})).sort((a,b)=>{if(a.diff<0&&b.diff>=0)return 1;if(b.diff<0&&a.diff>=0)return -1;return a.diff-b.diff;});}
   let viewYear=new Date().getFullYear(),viewMonth=new Date().getMonth(),calSel=dateKey(new Date());
   function calMonthPrefix(){return viewYear+'-'+String(viewMonth+1).padStart(2,'0');}
@@ -1058,8 +1105,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     $('date-empty').toggleAttribute('hidden',!!chosen);
     $('reminder-date').hidden=!chosen;$('reminder-date').textContent=chosen?diffLabel(chosen.diff):'';
     $('event-title').textContent=chosen?chosen.event.name:(items.length?'今天没有日期提醒':'留一个位置，给重要的人');
-    $('event-tag').hidden=!chosen;
-    if(chosen){const todo=pending(chosen.event,chosen.key);$('event-tag-text').textContent=todo[0]||((chosen.event.actions||[]).length?'心意已送达':'记得这一天');}
+    renderHomeActions(chosen);
     $('reminder-link').textContent=active.length>1?'另有 '+(active.length-1)+' 项 →':chosen?'查看安排 →':next?next.key.slice(5).replace('-','/')+' · '+next.event.name+' →':items.length?'管理日期 →':'添加重要日期 →';
     const notice=$('date-notice');notice.textContent=active.length?'近两日有 '+active.length+' 项日期提醒：'+active.map(x=>diffLabel(x.diff)+' · '+x.event.name).join('；'):items.length?'今天没有日期提醒，心意可以慢慢准备。':'还没有设置重要日期。选一个节日，或记下某个人的生日。';
     const list=$('dates-list');list.replaceChildren();for(const {event,key,diff} of items){const row=element('button',undefined,'date-item');paintEvent(row,event,key);const rule=ruleFor(event),isLunar=rule?.system==='lunar';const stamp=element('div',isLunar?lunarDateLabel(rule.month,rule.day):key?key.slice(5).replace('-','/'):'—','date-stamp');if(isLunar){stamp.classList.add('lunar-stamp');stamp.replaceChildren(element('span',lunarDateLabel(rule.month,rule.day)));}stamp.append(element('small',key?key.slice(0,4):'待确认'));const copy=element('div',undefined,'date-copy');copy.append(element('strong',event.name+(event.kind!=='holiday'?' · '+(event.system==='lunar'?'阴历':'阳历'):'')));let label=diff===0?'今天':diff===1?'明天':diff===2?'后天':diff<0?'已结束':Number.isFinite(diff)?'还有 '+diff+' 天':'日期暂不可用';if(!event.enabled)label+=' · 提醒已关闭';if(isLunar&&key)copy.append(element('p','阳历 '+key));copy.append(element('p',label,active.some(x=>x.event.id===event.id)?'event-due':''));copy.append(element('p',(pending(event,key).join(' / ')||((event.actions||[]).length?'事项已完成':'未安排事项'))));row.append(stamp,copy,element('span','→'));row.onclick=()=>openEvent(event.id,key);list.append(row);}renderCal();renderDayPanel();
@@ -1070,7 +1116,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   function previewEvent(){try{const e=readEvent(),variants=eventVariants(e);$('date-preview').textContent=variants.map(v=>{const key=occurrence(v);const r=ruleFor(v);return (v.system==='lunar'?'阴历 '+lunarDateLabel(r.month,r.day)+'（阳历 '+(key||'日期暂不可用')+'）':'阳历：'+(key||'日期暂不可用'));}).join('；')+(e.enabled?' · 提前两天和当天提醒':' · 提醒已关闭');}catch(_){$('date-preview').textContent='请选择日期';}}
   function editEvent(id=null){editingEvent=id;const e=state.importantDates.find(e=>e.id===id);$('date-form-title').textContent=e?'编辑重要日期':'添加重要日期';$('date-kind').value=e?.kind||'holiday';$('date-holiday').value=e?.holiday||'mother';$('date-name').value=e?.name||'';$('remind-solar').checked=!e||eventSystems(e).includes('solar');$('remind-lunar').checked=!!e&&eventSystems(e).includes('lunar');$('date-picker').hidden=true;$('date-picker-open').setAttribute('aria-expanded','false');$('date-solar').value=e?.system==='lunar'&&!e.systems?(e.date||calendarNow()).slice(0,4)+'-'+String(e.month).padStart(2,'0')+'-'+String(e.day).padStart(2,'0'):(e?.date||calendarNow());$('date-repeat').checked=e?!!e.repeat:true;$('date-month').value=String(e?.month||1);$('date-day').value=String(e?.day||1);$('date-enabled').checked=e?e.enabled:true;$('date-actions').value=(e?.actions||[]).join('\n');$('date-error').textContent='';$('dates-overview').hidden=true;$('date-detail').hidden=true;$('date-form').hidden=false;syncDateFields();window.scrollTo({top:0});}
   function openEvent(id,key){const e=state.importantDates.find(e=>e.id===id);if(!e)return;viewingEvent=id;viewingOccurrence=key||occurrence(e);$('dates-overview').hidden=true;$('date-form').hidden=true;$('date-detail').hidden=false;$('date-delete-confirm').hidden=true;$('date-detail-name').textContent=e.name;paintEvent($('date-detail'),e,viewingOccurrence);$('date-detail-time').textContent=viewingOccurrence||'日期暂不可用';$('date-detail-rule').textContent=ruleLabel(e)+' · '+(e.enabled?'提前两天和当天提醒':'提醒已关闭');renderEventTasks();window.scrollTo({top:0});}
-  function renderEventTasks(){const e=state.importantDates.find(e=>e.id===viewingEvent);if(!e)return;const list=$('date-detail-actions');list.replaceChildren();for(const action of e.actions||[]){const label=element('label',undefined,'date-task'),input=element('input');input.type='checkbox';input.checked=(e.completed?.[viewingOccurrence]||[]).includes(action);input.onchange=()=>{if(!e.completed)e.completed={};const done=new Set(e.completed[viewingOccurrence]||[]);if(input.checked)done.add(action);else done.delete(action);e.completed[viewingOccurrence]=[...done];save();renderDates();renderEventTasks();};label.append(input,element('span',action));list.append(label);}$('date-detail-status').textContent=!(e.actions||[]).length?'没有安排事项，可以编辑补充。':pending(e,viewingOccurrence).length?'完成后勾选，记录这一份心意。':'这一次的心意已送达。明年会重新开始。';}
+  function renderEventTasks(){const e=state.importantDates.find(e=>e.id===viewingEvent);if(!e)return;const list=$('date-detail-actions');list.replaceChildren();for(const action of e.actions||[]){const label=element('label',undefined,'date-task'),input=element('input');input.type='checkbox';input.checked=(e.completed?.[viewingOccurrence]||[]).includes(action);input.onchange=()=>{setEventAction(e,viewingOccurrence,action,input.checked);renderEventTasks();};label.append(input,element('span',action));list.append(label);}$('date-detail-status').textContent=!(e.actions||[]).length?'没有安排事项，可以编辑补充。':pending(e,viewingOccurrence).length?'完成后勾选，记录这一份心意。':'这一次的心意已送达。明年会重新开始。';}
   holidays.forEach(h=>{const o=element('option',h.name);o.value=h.id;$('date-holiday').append(o);});
   let pickerYear,pickerMonth,pickerDay;
   for(let year=1900;year<=2200;year++){const option=element('option',year+'年');option.value=String(year);$('picker-year').append(option);}
