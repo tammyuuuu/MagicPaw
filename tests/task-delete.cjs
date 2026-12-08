@@ -134,6 +134,19 @@ async function checkLayout(browser,url){
     }));
     const [left,card,heading,link,body,...items]=boxes;
     assert(left.x+left.width<card.x && left.y===card.y && left.width===card.width && left.height===card.height);
+    const sharedInsets=await page.evaluate(()=>{
+      const title=document.querySelector('.draw-button h2');
+      const reference=document.querySelector('.home-actions').getBoundingClientRect();
+      const footer=document.getElementById('reminder-link');
+      const rect=footer.getBoundingClientRect();
+      return {titleTop:title.getBoundingClientRect().top, footerWidth:reference.width,
+        footerBottom:reference.bottom, borderTop:parseFloat(getComputedStyle(footer).borderTopWidth),
+        rightInset:document.getElementById('home-dates').getBoundingClientRect().right-rect.right};
+    });
+    assert(Math.abs(heading.y-sharedInsets.titleTop)<1);
+    assert(Math.abs(link.width-sharedInsets.footerWidth)<1 && sharedInsets.borderTop>0);
+    assert(Math.abs(link.y+link.height-sharedInsets.footerBottom)<1);
+    assert(Math.abs(sharedInsets.rightInset-(heading.x-card.x))<1 && sharedInsets.rightInset>1);
     assert(heading.x===link.x && heading.x===body.x && link.align==='left' && heading.align==='left');
     assert(body.width>card.width*.7 && body.align==='center');
     assert.equal(items.length,empty?2:3);
