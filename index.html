@@ -444,7 +444,17 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
 <form class="journal-panel" id="date-form" hidden><div class="page-heading"><h3 id="date-form-title">添加重要日期</h3><button type="button" class="text-button" id="date-cancel">取消</button></div>
 <label class="field-label" for="date-kind">日期类型</label><select id="date-kind"><option value="holiday">选择节日</option><option value="birthday">添加生日</option><option value="custom">自定义日期</option></select>
 <div id="holiday-fields"><label class="field-label" for="date-holiday">节日</label><select id="date-holiday"></select><p class="muted" id="holiday-rule"></p></div>
-<div id="personal-fields" hidden><label class="field-label" for="date-name">事件名称</label><input id="date-name" maxlength="60" placeholder="例如：妈妈生日 / 结婚纪念日"><input type="hidden" id="date-system" value="solar"><input type="hidden" id="date-month"><input type="hidden" id="date-day"><div id="solar-fields"><label class="field-label" for="date-picker-open">日期</label><input type="hidden" id="date-solar"><button type="button" id="date-picker-open" class="date-picker-open" aria-expanded="false"></button><div id="date-picker" class="date-picker" hidden><div class="range"><label>年<select id="picker-year"></select></label><label>月<select id="picker-month"></select></label></div><div class="picker-grid" id="picker-grid"></div><p id="picker-selection" class="muted"></p><div class="picker-actions"><button type="button" class="text-button" id="picker-cancel">取消</button><button type="button" class="primary" id="picker-confirm">确定</button></div></div><div class="range"><label class="check-field"><input type="checkbox" id="remind-solar" checked> 阳历</label><label class="check-field"><input type="checkbox" id="remind-lunar"> 阴历</label></div><p class="muted">按所选年月日提醒；全勾时，分别按同一月日的阳历和阴历提醒。</p><label class="check-field"><input type="checkbox" id="date-repeat" checked> 每年重复</label></div><div id="lunar-fields" hidden></div><p class="muted" id="solar-rule">阳历 2 月 29 日在平年按 2 月 28 日；阴历三十在小月按廿九，不重复计算闰月。</p></div>
+<div id="personal-fields" hidden>
+  <label class="field-label" for="date-name">事件名称</label><input id="date-name" maxlength="60" placeholder="例如：妈妈生日 / 结婚纪念日">
+  <label class="field-label" for="date-picker-open">阳历日期</label><button type="button" id="date-picker-open" class="date-picker-open" aria-controls="date-picker" aria-expanded="false"></button>
+  <div id="lunar-fields" hidden><label class="field-label" for="lunar-picker-open">阴历日期</label><button type="button" id="lunar-picker-open" class="date-picker-open" aria-controls="date-picker" aria-expanded="false"></button></div>
+  <div id="date-picker" class="date-picker" hidden><div class="range"><label>年<select id="picker-year"></select></label><label>月<select id="picker-month"></select></label></div><div class="picker-grid" id="picker-grid"></div><p id="picker-selection" class="muted"></p><div class="picker-actions"><button type="button" class="text-button" id="picker-cancel">取消</button><button type="button" class="primary" id="picker-confirm">确定</button></div></div>
+  <div class="range"><label class="check-field"><input type="checkbox" id="remind-solar" checked> 阳历</label><label class="check-field"><input type="checkbox" id="remind-lunar"> 阴历</label></div>
+  <p class="muted">勾选两种历法时，分别按各自的月日安排提醒。</p>
+  <label class="check-field"><input type="checkbox" id="date-repeat" checked> 每年重复</label>
+  <p class="muted">阳历 2 月 29 日在平年按 2 月 28 日。阴历三十在小月按廿九，闰月日期在没有同名闰月的年份按普通月计算。</p>
+  <p class="muted" id="date-legacy-note" hidden>已保留旧记录的阴历规则。重新选择日期后，两种历法会按新日期同步。</p>
+</div>
 <label class="field-label" for="date-actions">要做的事 <span class="muted">（选填，每行一项）</span></label><div class="action-chips"><button type="button" data-action="送花">送花</button><button type="button" data-action="礼物">礼物</button><button type="button" data-action="祝福">祝福</button></div><textarea id="date-actions" rows="3" maxlength="2000" placeholder="例如：挑选礼物&#10;打电话送上祝福"></textarea><label class="check-field"><input type="checkbox" id="date-enabled" checked> 开启提醒：提前两天和当天</label><p id="date-preview" class="muted"></p><p id="date-error" role="alert"></p><button type="submit" class="primary wide">保存日期</button></form>
 <div class="journal-panel" id="date-detail" hidden><div class="page-heading"><button class="text-button" id="date-back">← 返回日期</button><button class="text-button" id="date-edit">编辑</button></div><h2 id="date-detail-name"></h2><p id="date-detail-time" class="muted"></p><p id="date-detail-rule" class="muted"></p><div id="date-detail-actions"></div><p id="date-detail-status" class="muted" role="status"></p><button class="text-button danger" id="date-delete">删除此日期</button><div id="date-delete-confirm" hidden><p>删除这个日期及它的完成记录？</p><button class="primary" id="date-delete-yes">确认删除</button> <button class="text-button" id="date-delete-no">取消</button></div></div></section>
 <section id="profile" aria-labelledby="profile-title" hidden>
@@ -1004,24 +1014,89 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   if(!Array.isArray(state.importantDates))state.importantDates=[];
   let editingEvent=null,viewingEvent=null,viewingOccurrence=null;
   const lunarYears=new Map();
-  let lunarFormatter;try{lunarFormatter=new Intl.DateTimeFormat('en-u-ca-chinese',{month:'numeric',day:'numeric',timeZone:'Asia/Shanghai'});if(lunarFormatter.resolvedOptions().calendar!=='chinese')lunarFormatter=null;}catch(_){}
+  let lunarFormatter;
+  try{
+    const formatter=new Intl.DateTimeFormat('en-u-ca-chinese',{year:'numeric',month:'numeric',day:'numeric',timeZone:'Asia/Shanghai'});
+    if(formatter.resolvedOptions().calendar==='chinese')lunarFormatter=formatter;
+  }catch(_){}
   const calendarNow=()=>dateKey(new Date());
   const dayNumber=key=>{const [y,m,d]=key.split('-').map(Number);return Date.UTC(y,m-1,d)/86400000;};
-  function lunarDate(year,month,day){
-    if(!lunarFormatter)return null;
-    if(!lunarYears.has(year)){const map=new Map();for(let d=new Date(Date.UTC(year,0,1,4));d.getUTCFullYear()===year;d.setUTCDate(d.getUTCDate()+1)){const parts=lunarFormatter.formatToParts(d);const m=parts.find(p=>p.type==='month').value;const n=parts.find(p=>p.type==='day').value;if(!/^\d+$/.test(m))continue;map.set(Number(m)+'-'+Number(n),d.toISOString().slice(0,10));}lunarYears.set(year,map);}
-    const map=lunarYears.get(year);return map.get(month+'-'+day)||(day===30?map.get(month+'-29'):null)||null;
+  const solarDateKey=(year,month,day)=>[year,String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
+  const lunarMonthKey=(month,leap)=>String(month)+(leap?'-leap':'');
+  function lunarParts(date){
+    const parts=lunarFormatter?.formatToParts(date);
+    const year=Number(parts?.find(p=>p.type==='relatedYear')?.value);
+    const month=parts?.find(p=>p.type==='month')?.value.match(/^(\d+)(bis)?$/);
+    const day=Number(parts?.find(p=>p.type==='day')?.value);
+    return year&&month&&day?{year,month:Number(month[1]),day,leap:!!month[2]}:null;
+  }
+  function validSolarDate(key){
+    const date=new Date(key+'T04:00:00Z');
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===key?date:null;
+  }
+  function solarToLunar(key){
+    const date=validSolarDate(key);
+    return date?lunarParts(date):null;
+  }
+  function lunarMonths(year){
+    if(!lunarYears.has(year)){
+      const months=new Map();
+      // A lunar year's last month can fall in the following Gregorian year.
+      for(let date=new Date(Date.UTC(year,0,1,4));;date.setUTCDate(date.getUTCDate()+1)){
+        const lunar=lunarParts(date);
+        if(!lunar||lunar.year>year)break;
+        if(lunar.year!==year)continue;
+        const key=lunarMonthKey(lunar.month,lunar.leap);
+        if(!months.has(key))months.set(key,{month:lunar.month,leap:lunar.leap,days:[]});
+        months.get(key).days.push(date.toISOString().slice(0,10));
+      }
+      lunarYears.set(year,months);
+    }
+    return lunarYears.get(year);
+  }
+  function lunarToSolar({year,month,day,leap},annual=false){
+    const months=lunarMonths(year);
+    const selected=months.get(lunarMonthKey(month,leap))||(annual?months.get(lunarMonthKey(month,false)):null);
+    if(!selected)return null;
+    const index=annual?Math.min(day,selected.days.length):day;
+    return selected.days[index-1]||null;
   }
   function eventSystems(event){return event.kind==='holiday'?[ruleFor(event)?.system]:(Array.isArray(event.systems)?event.systems:[event.system||'solar']);}
   function eventVariants(event){return eventSystems(event).map(system=>({...event,system,systems:undefined}));}
   function ruleFor(event){return event.kind==='holiday'?holidays.find(h=>h.id===event.holiday):event;}
-  function dateInYear(event,year){const r=ruleFor(event);if(!r)return null;if(r.system==='lunar')return lunarDate(year,r.month,r.day);if(r.system==='weekday'){const first=new Date(year,r.month-1,1,12);return dateKey(new Date(year,r.month-1,1+(7-first.getDay())%7+(r.nth-1)*7,12));}const month=event.kind==='holiday'?r.month:Number(event.date?.slice(5,7)),day=event.kind==='holiday'?r.day:Number(event.date?.slice(8,10));if(!month||!day)return null;return dateKey(new Date(year,month-1,Math.min(day,new Date(year,month,0).getDate()),12));}
-  function occurrence(event,base=calendarNow()){if(event.systems){return eventVariants(event).map(e=>occurrence(e,base)).filter(Boolean).sort()[0]||null;}if(event.kind!=='holiday'&&event.system==='solar'&&!event.repeat)return event.date;const y=Number(base.slice(0,4));const candidates=[y,y+1,y+2].map(year=>dateInYear(event,year)).filter(Boolean).filter(key=>key>=base).sort();return candidates[0]||null;}
+  function repeats(event){return event.kind==='holiday'||event.repeat||event.system==='lunar';}
+  function datesInYear(event,year){
+    const rule=ruleFor(event);
+    if(!rule)return [];
+    const prefix=year+'-';
+    if(!repeats(event))return event.date?.startsWith(prefix)?[event.date]:[];
+    if(rule.system==='lunar'){
+      return [year-1,year].map(lunarYear=>lunarToSolar({...rule,year:lunarYear},true)).filter(key=>key?.startsWith(prefix));
+    }
+    if(rule.system==='weekday'){
+      const first=new Date(year,rule.month-1,1,12);
+      return [solarDateKey(year,rule.month,1+(7-first.getDay())%7+(rule.nth-1)*7)];
+    }
+    const month=event.kind==='holiday'?rule.month:Number(event.date?.slice(5,7));
+    const day=event.kind==='holiday'?rule.day:Number(event.date?.slice(8,10));
+    return month&&day?[solarDateKey(year,month,Math.min(day,new Date(year,month,0).getDate()))]:[];
+  }
+  function occurrence(event,base=calendarNow()){
+    if(event.systems)return eventVariants(event).map(e=>occurrence(e,base)).filter(Boolean).sort()[0]||null;
+    if(!repeats(event))return event.date;
+    const year=Number(base.slice(0,4));
+    for(const targetYear of [year,year+1,year+2]){
+      const key=datesInYear(event,targetYear).find(date=>date>=base);
+      if(key)return key;
+    }
+    return null;
+  }
   const lunarMonthNames=['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'];
   function lunarDayName(day){return day<=10?'初'+['一','二','三','四','五','六','七','八','九','十'][day-1]:day<20?'十'+['一','二','三','四','五','六','七','八','九'][day-11]:day===20?'二十':day<30?'廿'+['一','二','三','四','五','六','七','八','九'][day-21]:'三十';}
-  function lunarDateLabel(month,day){return (lunarMonthNames[month-1]||'')+lunarDayName(day);}
-  function inputDateLabel(){const value=$('date-solar').value;if(!value)return '选择年月日';const [year,month,day]=value.split('-').map(Number);return $('remind-lunar').checked&&!$('remind-solar').checked?year+'年 '+lunarDateLabel(month,day):value+($('remind-lunar').checked?' / 阴历'+lunarDateLabel(month,day):'');}
-  function ruleLabel(event){if(event.systems)return eventVariants(event).map(ruleLabel).join('；');const r=ruleFor(event);if(!r)return '';if(r.system==='weekday')return r.month+'月第'+r.nth+'个星期日 · 每年';if(r.system==='lunar')return '阴历 '+lunarDateLabel(r.month,r.day)+' · 每年';return (event.kind==='holiday'||event.repeat)?'公历 · 每年重复':'公历 · 仅此一次';}
+  function lunarMonthLabel({month,leap}){return (leap?'闰':'')+(lunarMonthNames[month-1]||'');}
+  function lunarDateLabel(lunar){return lunarMonthLabel(lunar)+lunarDayName(lunar.day);}
+  function fullLunarLabel(lunar){return lunar.year+'年 '+lunarDateLabel(lunar);}
+  function ruleLabel(event){if(event.systems)return eventVariants(event).map(ruleLabel).join('；');const r=ruleFor(event);if(!r)return '';if(r.system==='weekday')return r.month+'月第'+r.nth+'个星期日 · 每年';if(r.system==='lunar')return '阴历 '+lunarDateLabel(r)+' · 每年';return repeats(event)?'公历 · 每年重复':'公历 · 仅此一次';}
   function pending(event,key){const complete=event.completed?.[key]||[];return (event.actions||[]).filter(a=>!complete.includes(a));}
   function setEventAction(event,key,action,checked){
     event.completed ??= {};
@@ -1069,14 +1144,21 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   function dateItems(base=calendarNow()){return state.importantDates.flatMap(original=>eventVariants(original).map(event=>{const key=occurrence(event,base);return {event,key,diff:key?dayNumber(key)-dayNumber(base):Infinity};})).sort((a,b)=>{if(a.diff<0&&b.diff>=0)return 1;if(b.diff<0&&a.diff>=0)return -1;return a.diff-b.diff;});}
   let viewYear=new Date().getFullYear(),viewMonth=new Date().getMonth(),calSel=dateKey(new Date());
   function calMonthPrefix(){return viewYear+'-'+String(viewMonth+1).padStart(2,'0');}
-  function eventKeyAt(event){const isY=event.kind==='holiday'||event.repeat||event.system==='lunar'||event.system==='weekday';return isY?dateInYear(event,viewYear):event.date;}
-  function eventOnKey(event,key){if(event.systems)return eventVariants(event).some(e=>eventOnKey(e,key));const y=Number(key.slice(0,4));const isY=event.kind==='holiday'||event.repeat||event.system==='lunar'||event.system==='weekday';const k=isY?dateInYear(event,y):event.date;return !!k&&k===key;}
+  function eventOnKey(event,key){return datesInYear(event,Number(key.slice(0,4))).includes(key);}
   function renderCal(){
     const first=new Date(viewYear,viewMonth,1),startDow=(first.getDay()+6)%7,daysIn=new Date(viewYear,viewMonth+1,0).getDate();
     const todayKey=dateKey(new Date()),pre=calMonthPrefix();
     const grid=$('cal-grid');grid.replaceChildren();
     ['一','二','三','四','五','六','日'].forEach(d=>{const h=document.createElement('div');h.className='cal-dow';h.textContent=d;grid.append(h);});
-    const evSet=new Map();state.importantDates.forEach(ev=>{if(!ev.enabled)return;eventVariants(ev).forEach(variant=>{const k=eventKeyAt(variant);if(k&&k.startsWith(pre)&&!evSet.has(k))evSet.set(k,variant);});});
+    const evSet=new Map();
+    for(const event of state.importantDates){
+      if(!event.enabled)continue;
+      for(const variant of eventVariants(event)){
+        for(const key of datesInYear(variant,viewYear)){
+          if(key.startsWith(pre)&&!evSet.has(key))evSet.set(key,variant);
+        }
+      }
+    }
     const chkSet=new Set(Object.keys(state.checklog||{}).filter(k=>k.startsWith(pre)&&(state.checklog[k]||[]).length));
     for(let i=0;i<startDow;i++)grid.append(document.createElement('div'));
     for(let day=1;day<=daysIn;day++){const key=pre+'-'+String(day).padStart(2,'0');const b=document.createElement('button');b.className='cal-cell'+(key===todayKey?' today':'')+(key===calSel?' sel':'');b.textContent=String(day);if(evSet.has(key)||chkSet.has(key)){const dot=document.createElement('span');dot.className='dot'+(evSet.has(key)?' ev':'');if(evSet.has(key))paintEvent(dot,evSet.get(key),key);b.append(dot);}b.setAttribute('aria-label',key);b.onclick=()=>{calSel=key;renderCal();renderDayPanel();};grid.append(b);}
@@ -1095,41 +1177,242 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     }
     if(!items.length)cb.append(element('p','这一天还没有打卡','cal-empty'));
     eb.replaceChildren();eb.append(element('strong','重要日期'));
-    const evs=state.importantDates.filter(ev=>ev.enabled&&eventOnKey(ev,calSel));
+    const evs=state.importantDates.filter(ev=>ev.enabled).map(ev=>eventVariants(ev).find(variant=>eventOnKey(variant,calSel))).filter(Boolean);
     if(evs.length)evs.forEach(ev=>{const line=element('div',ev.name+(ev.actions&&ev.actions.length?' · '+ev.actions.join(' / '):''),'cal-done-item');line.onclick=()=>{switchTab('calendar');openEvent(ev.id,calSel)};line.style.cursor='pointer';paintEvent(line,ev,calSel);eb.append(line);});else eb.append(element('p','这一天没有重要日期','cal-empty'));
   }
   function renderCalIfOpen(){const cal=document.getElementById('profile');if(cal&&!cal.hidden){renderCal();renderDayPanel();}}
   function renderDates(){
-    const items=dateItems(),diffLabel=d=>d===0?'今天':d===1?'明天':'后天';const active=items.filter(x=>x.event.enabled&&x.diff>=0&&x.diff<=2);const next=items.find(x=>x.event.enabled&&x.diff>=0);const chosen=active[0];
+    const items=dateItems(),diffLabel=d=>d===0?'今天':d===1?'明天':'后天';
+    const active=items.filter(({event,diff})=>event.enabled&&diff>=0&&diff<=2);
+    const reminders=[...new Map(active.map(item=>[item.event.id+'|'+item.key,item])).values()];
+    const next=items.find(x=>x.event.enabled&&x.diff>=0),chosen=reminders[0];
     paintEvent($('date-body'),chosen?.event,chosen?.key);
     $('date-empty').toggleAttribute('hidden',!!chosen);
     $('reminder-date').hidden=!chosen;$('reminder-date').textContent=chosen?diffLabel(chosen.diff):'';
     $('event-title').textContent=chosen?chosen.event.name:(items.length?'今天没有日期提醒':'留一个位置，给重要的人');
     renderHomeActions(chosen);
-    $('reminder-link').textContent=active.length>1?'另有 '+(active.length-1)+' 项 →':chosen?'查看安排 →':next?next.key.slice(5).replace('-','/')+' · '+next.event.name+' →':items.length?'管理日期 →':'添加重要日期 →';
-    const notice=$('date-notice');notice.textContent=active.length?'近两日有 '+active.length+' 项日期提醒：'+active.map(x=>diffLabel(x.diff)+' · '+x.event.name).join('；'):items.length?'今天没有日期提醒，心意可以慢慢准备。':'还没有设置重要日期。选一个节日，或记下某个人的生日。';
-    const list=$('dates-list');list.replaceChildren();for(const {event,key,diff} of items){const row=element('button',undefined,'date-item');paintEvent(row,event,key);const rule=ruleFor(event),isLunar=rule?.system==='lunar';const stamp=element('div',isLunar?lunarDateLabel(rule.month,rule.day):key?key.slice(5).replace('-','/'):'—','date-stamp');if(isLunar){stamp.classList.add('lunar-stamp');stamp.replaceChildren(element('span',lunarDateLabel(rule.month,rule.day)));}stamp.append(element('small',key?key.slice(0,4):'待确认'));const copy=element('div',undefined,'date-copy');copy.append(element('strong',event.name+(event.kind!=='holiday'?' · '+(event.system==='lunar'?'阴历':'阳历'):'')));let label=diff===0?'今天':diff===1?'明天':diff===2?'后天':diff<0?'已结束':Number.isFinite(diff)?'还有 '+diff+' 天':'日期暂不可用';if(!event.enabled)label+=' · 提醒已关闭';if(isLunar&&key)copy.append(element('p','阳历 '+key));copy.append(element('p',label,active.some(x=>x.event.id===event.id)?'event-due':''));copy.append(element('p',(pending(event,key).join(' / ')||((event.actions||[]).length?'事项已完成':'未安排事项'))));row.append(stamp,copy,element('span','→'));row.onclick=()=>openEvent(event.id,key);list.append(row);}renderCal();renderDayPanel();
+    $('reminder-link').textContent=reminders.length>1?'另有 '+(reminders.length-1)+' 项 →':chosen?'查看安排 →':next?next.key.slice(5).replace('-','/')+' · '+next.event.name+' →':items.length?'管理日期 →':'添加重要日期 →';
+    const notice=$('date-notice');notice.textContent=reminders.length?'近两日有 '+reminders.length+' 项日期提醒：'+reminders.map(x=>diffLabel(x.diff)+' · '+x.event.name).join('；'):items.length?'今天没有日期提醒，心意可以慢慢准备。':'还没有设置重要日期。选一个节日，或记下某个人的生日。';
+    const list=$('dates-list');list.replaceChildren();
+    for(const item of items){
+      const {event,key,diff}=item;
+      const row=element('button',undefined,'date-item');paintEvent(row,event,key);
+      const rule=ruleFor(event),isLunar=rule?.system==='lunar',lunar=isLunar&&solarToLunar(key);
+      const stamp=element('div',key?key.slice(5).replace('-','/'):'—','date-stamp');
+      if(isLunar){
+        stamp.classList.add('lunar-stamp');
+        stamp.replaceChildren(element('span',lunarDateLabel(lunar||rule)));
+      }
+      stamp.append(element('small',lunar?.year||(key?key.slice(0,4):'待确认')));
+      const copy=element('div',undefined,'date-copy');
+      copy.append(element('strong',event.name+(event.kind!=='holiday'?' · '+(isLunar?'阴历':'阳历'):'')));
+      let label=diff===0?'今天':diff===1?'明天':diff===2?'后天':diff<0?'已结束':Number.isFinite(diff)?'还有 '+diff+' 天':'日期暂不可用';
+      if(!event.enabled)label+=' · 提醒已关闭';
+      if(isLunar&&key)copy.append(element('p','阳历 '+key));
+      copy.append(element('p',label,active.includes(item)?'event-due':''));
+      copy.append(element('p',pending(event,key).join(' / ')||((event.actions||[]).length?'事项已完成':'未安排事项')));
+      row.append(stamp,copy,element('span','→'));row.onclick=()=>openEvent(event.id,key);list.append(row);
+    }
+    renderCal();renderDayPanel();
   }
   function showDateOverview(){viewingEvent=null;editingEvent=null;$('dates-overview').hidden=false;$('date-form').hidden=true;$('date-detail').hidden=true;renderDates();}
-  function syncDateFields(){const kind=$('date-kind').value;$('holiday-fields').hidden=kind!=='holiday';$('personal-fields').hidden=kind==='holiday';$('date-repeat').disabled=kind==='birthday'||$('remind-lunar').checked;if($('date-repeat').disabled)$('date-repeat').checked=true;$('date-picker-open').textContent=inputDateLabel()+' ▾';const holiday=holidays.find(h=>h.id===$('date-holiday').value);$('holiday-rule').textContent=holiday?ruleLabel({kind:'holiday',holiday:holiday.id}):'';if(!$('date-picker').hidden)renderPicker();previewEvent();}
-  function readEvent(){const kind=$('date-kind').value,holiday=holidays.find(h=>h.id===$('date-holiday').value);return {id:editingEvent||('date-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),kind,holiday:holiday?.id,name:kind==='holiday'?holiday.name:$('date-name').value.trim(),system:$('remind-solar').checked?'solar':'lunar',systems:kind==='holiday'?undefined:[$('remind-solar').checked?'solar':null,$('remind-lunar').checked?'lunar':null].filter(Boolean),date:$('date-solar').value,repeat:kind==='birthday'||$('remind-lunar').checked||$('date-repeat').checked,month:Number($('date-solar').value.slice(5,7)),day:Number($('date-solar').value.slice(8,10)),enabled:$('date-enabled').checked,actions:[...new Set($('date-actions').value.split('\n').map(s=>s.trim()).filter(Boolean))]};}
-  function previewEvent(){try{const e=readEvent(),variants=eventVariants(e);$('date-preview').textContent=variants.map(v=>{const key=occurrence(v);const r=ruleFor(v);return (v.system==='lunar'?'阴历 '+lunarDateLabel(r.month,r.day)+'（阳历 '+(key||'日期暂不可用')+'）':'阳历：'+(key||'日期暂不可用'));}).join('；')+(e.enabled?' · 提前两天和当天提醒':' · 提醒已关闭');}catch(_){$('date-preview').textContent='请选择日期';}}
-  function editEvent(id=null){editingEvent=id;const e=state.importantDates.find(e=>e.id===id);$('date-form-title').textContent=e?'编辑重要日期':'添加重要日期';$('date-kind').value=e?.kind||'holiday';$('date-holiday').value=e?.holiday||'mother';$('date-name').value=e?.name||'';$('remind-solar').checked=!e||eventSystems(e).includes('solar');$('remind-lunar').checked=!!e&&eventSystems(e).includes('lunar');$('date-picker').hidden=true;$('date-picker-open').setAttribute('aria-expanded','false');$('date-solar').value=e?.system==='lunar'&&!e.systems?(e.date||calendarNow()).slice(0,4)+'-'+String(e.month).padStart(2,'0')+'-'+String(e.day).padStart(2,'0'):(e?.date||calendarNow());$('date-repeat').checked=e?!!e.repeat:true;$('date-month').value=String(e?.month||1);$('date-day').value=String(e?.day||1);$('date-enabled').checked=e?e.enabled:true;$('date-actions').value=(e?.actions||[]).join('\n');$('date-error').textContent='';$('dates-overview').hidden=true;$('date-detail').hidden=true;$('date-form').hidden=false;syncDateFields();window.scrollTo({top:0});}
+  let formSolar,formLunar;
+  function syncDateFields(){
+    const kind=$('date-kind').value,usesLunar=$('remind-lunar').checked;
+    $('holiday-fields').hidden=kind!=='holiday';
+    $('personal-fields').hidden=kind==='holiday';
+    $('lunar-fields').hidden=!usesLunar;
+    $('date-repeat').disabled=kind==='birthday'||usesLunar;
+    if($('date-repeat').disabled)$('date-repeat').checked=true;
+    $('date-picker-open').textContent=(formSolar||'选择阳历日期')+' ▾';
+    $('lunar-picker-open').disabled=!lunarFormatter||!formLunar;
+    $('lunar-picker-open').textContent=formLunar?fullLunarLabel(formLunar)+' ▾':'当前浏览器不支持农历转换';
+    $('date-legacy-note').hidden=!(usesLunar&&formLunar&&lunarToSolar(formLunar)!==formSolar);
+    if(kind==='holiday'||(!usesLunar&&pickerSystem==='lunar'))closePicker(false);
+    const holiday=holidays.find(h=>h.id===$('date-holiday').value);
+    $('holiday-rule').textContent=holiday?ruleLabel({kind:'holiday',holiday:holiday.id}):'';
+    previewEvent();
+  }
+  function readEvent(){
+    const kind=$('date-kind').value,holiday=holidays.find(h=>h.id===$('date-holiday').value);
+    const systems=[];
+    if($('remind-solar').checked)systems.push('solar');
+    if($('remind-lunar').checked)systems.push('lunar');
+    const event={
+      id:editingEvent||('date-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
+      kind,enabled:$('date-enabled').checked,
+      actions:[...new Set($('date-actions').value.split('\n').map(s=>s.trim()).filter(Boolean))]
+    };
+    if(kind==='holiday')return {...event,holiday:holiday?.id,name:holiday?.name};
+    return {...event,name:$('date-name').value.trim(),system:systems[0],systems,date:formSolar,
+      repeat:$('date-repeat').checked,
+      ...(systems.includes('lunar')&&formLunar?{lunarYear:formLunar.year,month:formLunar.month,day:formLunar.day,leap:formLunar.leap}:{})};
+  }
+  function previewEvent(){
+    const event=readEvent();
+    const variants=eventVariants(event).filter(v=>ruleFor(v)&&v.system);
+    if(!variants.length||variants.some(v=>v.kind!=='holiday'&&v.system==='lunar'&&!formLunar)){
+      $('date-preview').textContent='请选择日期';
+      return;
+    }
+    $('date-preview').textContent=variants.map(variant=>{
+      const key=occurrence(variant);
+      const lunar=variant.system==='lunar'&&solarToLunar(key);
+      return (lunar?'阴历 '+fullLunarLabel(lunar)+' · ':'')+'阳历 '+(key||'日期暂不可用');
+    }).join('；')+(event.enabled?' · 提前两天和当天提醒':' · 提醒已关闭');
+  }
+  function editEvent(id=null){
+    editingEvent=id;
+    const event=state.importantDates.find(e=>e.id===id);
+    const personal=event&&event.kind!=='holiday',systems=personal?eventSystems(event):['solar'];
+    $('date-form-title').textContent=event?'编辑重要日期':'添加重要日期';
+    $('date-kind').value=event?.kind||'holiday';
+    $('date-holiday').value=event?.holiday||'mother';
+    $('date-name').value=event?.name||'';
+    $('remind-solar').checked=systems.includes('solar');
+    $('remind-lunar').checked=systems.includes('lunar');
+    closePicker(false);
+    formSolar=personal&&validSolarDate(event.date)?event.date:calendarNow();
+    formLunar=solarToLunar(formSolar);
+    if(systems.includes('lunar')&&event.month&&event.day){
+      // Legacy records store their own lunar month/day. Keep that rule when editing other fields.
+      const legacyYear=event.systems?Number(event.date?.slice(0,4)):formLunar?.year;
+      formLunar={year:event.lunarYear||legacyYear||Number(formSolar.slice(0,4)),month:event.month,day:event.day,leap:!!event.leap};
+      if(!systems.includes('solar')){
+        formSolar=lunarToSolar(formLunar,true)||formSolar;
+      }
+    }
+    $('date-repeat').checked=event?!!event.repeat:true;
+    $('date-enabled').checked=event?event.enabled:true;
+    $('date-actions').value=(event?.actions||[]).join('\n');
+    $('date-error').textContent='';
+    $('dates-overview').hidden=true;$('date-detail').hidden=true;$('date-form').hidden=false;
+    syncDateFields();window.scrollTo({top:0});
+  }
   function openEvent(id,key){const e=state.importantDates.find(e=>e.id===id);if(!e)return;viewingEvent=id;viewingOccurrence=key||occurrence(e);$('dates-overview').hidden=true;$('date-form').hidden=true;$('date-detail').hidden=false;$('date-delete-confirm').hidden=true;$('date-detail-name').textContent=e.name;paintEvent($('date-detail'),e,viewingOccurrence);$('date-detail-time').textContent=viewingOccurrence||'日期暂不可用';$('date-detail-rule').textContent=ruleLabel(e)+' · '+(e.enabled?'提前两天和当天提醒':'提醒已关闭');renderEventTasks();window.scrollTo({top:0});}
   function renderEventTasks(){const e=state.importantDates.find(e=>e.id===viewingEvent);if(!e)return;const list=$('date-detail-actions');list.replaceChildren();for(const action of e.actions||[]){const label=element('label',undefined,'date-task'),input=element('input');input.type='checkbox';input.checked=(e.completed?.[viewingOccurrence]||[]).includes(action);input.onchange=()=>{setEventAction(e,viewingOccurrence,action,input.checked);renderEventTasks();};label.append(input,element('span',action));list.append(label);}$('date-detail-status').textContent=!(e.actions||[]).length?'没有安排事项，可以编辑补充。':pending(e,viewingOccurrence).length?'完成后勾选，记录这一份心意。':'这一次的心意已送达。明年会重新开始。';}
   holidays.forEach(h=>{const o=element('option',h.name);o.value=h.id;$('date-holiday').append(o);});
-  let pickerYear,pickerMonth,pickerDay;
-  for(let year=1900;year<=2200;year++){const option=element('option',year+'年');option.value=String(year);$('picker-year').append(option);}
-  for(let month=1;month<=12;month++){const option=element('option',month+'月');option.value=String(month);$('picker-month').append(option);}
-  function renderPicker(){const lunarOnly=$('remind-lunar').checked&&!$('remind-solar').checked,days=lunarOnly?30:new Date(pickerYear,pickerMonth,0).getDate();pickerDay=Math.min(pickerDay,days);Array.from($('picker-month').options).forEach((option,index)=>option.textContent=lunarOnly?lunarMonthNames[index]:(index+1)+'月');$('picker-year').value=pickerYear;$('picker-month').value=String(pickerMonth);const grid=$('picker-grid');grid.replaceChildren();if(!lunarOnly)['一','二','三','四','五','六','日'].forEach(day=>grid.append(element('span',day)));const offset=lunarOnly?0:(new Date(pickerYear,pickerMonth-1,1).getDay()+6)%7;for(let i=0;i<offset;i++)grid.append(element('span',''));for(let day=1;day<=days;day++){const button=element('button',lunarOnly?lunarDayName(day):String(day));button.type='button';button.setAttribute('aria-label',pickerYear+'年'+(lunarOnly?lunarDateLabel(pickerMonth,day):pickerMonth+'月'+day+'日'));button.setAttribute('aria-pressed',String(day===pickerDay));button.onclick=()=>{pickerDay=day;renderPicker();};grid.append(button);}$('picker-selection').textContent='已选：'+pickerYear+'年'+(lunarOnly?lunarDateLabel(pickerMonth,pickerDay):pickerMonth+'月'+pickerDay+'日'+($('remind-lunar').checked?' / 阴历'+lunarDateLabel(pickerMonth,pickerDay):''));}
-  $('date-picker-open').onclick=()=>{[pickerYear,pickerMonth,pickerDay]=($('date-solar').value||calendarNow()).split('-').map(Number);$('date-picker').hidden=false;$('date-picker-open').setAttribute('aria-expanded','true');renderPicker();};
-  $('picker-year').onchange=()=>{pickerYear=Math.max(1900,Math.min(2200,Number($('picker-year').value)||new Date().getFullYear()));renderPicker();};$('picker-month').onchange=()=>{pickerMonth=Number($('picker-month').value);renderPicker();};
-  function closePicker(){$('date-picker').hidden=true;$('date-picker-open').setAttribute('aria-expanded','false');$('date-picker-open').focus();}
-  $('picker-cancel').onclick=closePicker;$('picker-confirm').onclick=()=>{$('date-solar').value=pickerYear+'-'+String(pickerMonth).padStart(2,'0')+'-'+String(pickerDay).padStart(2,'0');closePicker();syncDateFields();};
+  let pickerSystem,pickerYear,pickerMonth,pickerDay,pickerLeap;
+  function addPickerOption(id,value,label){
+    const option=element('option',label);
+    option.value=String(value);
+    $(id).append(option);
+  }
+  for(let year=1900;year<=2200;year++)addPickerOption('picker-year',year,year+'年');
+  function renderPicker(){
+    const isLunar=pickerSystem==='lunar';
+    $('picker-month').replaceChildren();
+    let days;
+    if(isLunar){
+      const months=lunarMonths(pickerYear);
+      const selected=months.get(lunarMonthKey(pickerMonth,pickerLeap))||months.get(lunarMonthKey(pickerMonth,false));
+      pickerLeap=selected.leap;
+      days=selected.days.length;
+      for(const [key,month] of months)addPickerOption('picker-month',key,lunarMonthLabel(month));
+    }else{
+      days=new Date(pickerYear,pickerMonth,0).getDate();
+      for(let month=1;month<=12;month++)addPickerOption('picker-month',month,month+'月');
+    }
+    pickerDay=Math.min(pickerDay,days);
+    $('picker-year').value=String(pickerYear);
+    $('picker-month').value=lunarMonthKey(pickerMonth,pickerLeap);
+    const grid=$('picker-grid');
+    grid.replaceChildren();
+    if(!isLunar){
+      for(const day of ['一','二','三','四','五','六','日'])grid.append(element('span',day));
+      const offset=(new Date(pickerYear,pickerMonth-1,1).getDay()+6)%7;
+      for(let i=0;i<offset;i++)grid.append(element('span',''));
+    }
+    for(let day=1;day<=days;day++){
+      const button=element('button',isLunar?lunarDayName(day):String(day));
+      button.type='button';
+      const label=isLunar?lunarDateLabel({month:pickerMonth,day,leap:pickerLeap}):pickerMonth+'月'+day+'日';
+      button.setAttribute('aria-label',pickerYear+'年'+label);
+      button.setAttribute('aria-pressed',String(day===pickerDay));
+      button.onclick=()=>{pickerDay=day;renderPicker();};
+      grid.append(button);
+    }
+    const selected={year:pickerYear,month:pickerMonth,day:pickerDay,leap:pickerLeap};
+    const solar=isLunar?lunarToSolar(selected):solarDateKey(pickerYear,pickerMonth,pickerDay);
+    const lunar=isLunar?selected:($('remind-lunar').checked?solarToLunar(solar):null);
+    $('picker-selection').textContent='已选阳历 '+solar+(lunar?' / 阴历 '+fullLunarLabel(lunar):'');
+  }
+  function openPicker(system){
+    pickerSystem=system;
+    if(system==='lunar'){
+      ({year:pickerYear,month:pickerMonth,day:pickerDay,leap:pickerLeap}=formLunar);
+    }else{
+      [pickerYear,pickerMonth,pickerDay]=formSolar.split('-').map(Number);
+      pickerLeap=false;
+    }
+    const years=$('picker-year');
+    if(!Array.from(years.options).some(option=>Number(option.value)===pickerYear)){
+      const option=element('option',pickerYear+'年');
+      option.value=String(pickerYear);
+      const next=Array.from(years.options).find(option=>Number(option.value)>pickerYear);
+      years.insertBefore(option,next||null);
+    }
+    $('date-picker').hidden=false;
+    $('date-picker-open').setAttribute('aria-expanded',String(system==='solar'));
+    $('lunar-picker-open').setAttribute('aria-expanded',String(system==='lunar'));
+    renderPicker();
+  }
+  function closePicker(focus=true){
+    $('date-picker').hidden=true;
+    $('date-picker-open').setAttribute('aria-expanded','false');
+    $('lunar-picker-open').setAttribute('aria-expanded','false');
+    if(focus)$(pickerSystem==='lunar'?'lunar-picker-open':'date-picker-open').focus();
+    pickerSystem=null;
+  }
+  $('date-picker-open').onclick=()=>openPicker('solar');
+  $('lunar-picker-open').onclick=()=>openPicker('lunar');
+  $('picker-year').onchange=()=>{pickerYear=Number($('picker-year').value);renderPicker();};
+  $('picker-month').onchange=()=>{
+    const [month,leap]=$('picker-month').value.split('-');
+    pickerMonth=Number(month);pickerLeap=!!leap;
+    renderPicker();
+  };
+  $('picker-cancel').onclick=()=>closePicker();
+  $('picker-confirm').onclick=()=>{
+    if(pickerSystem==='lunar'){
+      formLunar={year:pickerYear,month:pickerMonth,day:pickerDay,leap:pickerLeap};
+      formSolar=lunarToSolar(formLunar);
+    }else{
+      formSolar=solarDateKey(pickerYear,pickerMonth,pickerDay);
+      formLunar=solarToLunar(formSolar);
+    }
+    $('date-error').textContent='';
+    closePicker();syncDateFields();
+  };
   $('date-new').onclick=()=>editEvent();$('date-cancel').onclick=showDateOverview;$('date-back').onclick=showDateOverview;$('date-edit').onclick=()=>editEvent(viewingEvent);
-  ['date-kind','remind-solar','remind-lunar','date-holiday','date-repeat','date-solar','date-enabled'].forEach(id=>$(id).addEventListener('change',syncDateFields));
+  ['date-kind','remind-solar','date-holiday','date-repeat','date-enabled'].forEach(id=>$(id).addEventListener('change',syncDateFields));
+  $('remind-lunar').onchange=()=>{
+    if($('remind-lunar').checked)formLunar=solarToLunar(formSolar);
+    syncDateFields();
+    if(pickerSystem==='solar')renderPicker();
+  };
   document.querySelectorAll('[data-action]').forEach(button=>button.onclick=()=>{const lines=$('date-actions').value.split('\n').filter(Boolean);if(!lines.includes(button.dataset.action))lines.push(button.dataset.action);$('date-actions').value=lines.join('\n');});
-  $('date-form').onsubmit=event=>{event.preventDefault();const e=readEvent(),rule=ruleFor(e);if(!e.name){$('date-error').textContent='请填写事件名称';return;}if(e.kind!=='holiday'&&!e.systems.length){$('date-error').textContent='请至少勾选阳历或阴历';return;}if(e.kind!=='holiday'&&e.systems.includes('lunar')&&e.day>30){$('date-error').textContent='阴历日期最多为三十，请重新选择日子';return;}if(e.kind!=='holiday'&&e.systems.includes('solar')&&(!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.date))||new Date(e.date).toISOString().slice(0,10)!==e.date)){$('date-error').textContent='请选择有效日期';return;}if((rule.system==='lunar'||e.systems?.includes('lunar'))&&!lunarFormatter){$('date-error').textContent='当前浏览器不支持农历转换，请选择公历';return;}if(e.kind==='holiday'&&state.importantDates.some(x=>x.id!==e.id&&x.kind==='holiday'&&x.holiday===e.holiday)){$('date-error').textContent='这个节日已经添加，可以返回列表编辑';return;}const i=state.importantDates.findIndex(x=>x.id===e.id);if(i>=0){e.completed=state.importantDates[i].completed||{};state.importantDates[i]=e;}else{e.completed={};state.importantDates.push(e);}save();showDateOverview();render();};
+  $('date-form').onsubmit=submit=>{
+    submit.preventDefault();
+    const event=readEvent(),rule=ruleFor(event),error=$('date-error');
+    if(!event.name){error.textContent='请填写事件名称';return;}
+    if(event.kind!=='holiday'){
+      if(!event.systems.length){error.textContent='请至少勾选阳历或阴历';return;}
+      if(!validSolarDate(event.date)){error.textContent='请选择有效日期';return;}
+    }
+    if(rule?.system==='lunar'||event.systems?.includes('lunar')){
+      if(!lunarFormatter){error.textContent='当前浏览器不支持农历转换，请选择公历';return;}
+      if(event.kind!=='holiday'&&!formLunar){error.textContent='请选择有效的阴历日期';return;}
+    }
+    if(event.kind==='holiday'&&state.importantDates.some(x=>x.id!==event.id&&x.kind==='holiday'&&x.holiday===event.holiday)){
+      error.textContent='这个节日已经添加，可以返回列表编辑';return;
+    }
+    const index=state.importantDates.findIndex(x=>x.id===event.id);
+    event.completed=state.importantDates[index]?.completed||{};
+    if(index>=0)state.importantDates[index]=event;
+    else state.importantDates.push(event);
+    save();showDateOverview();render();
+  };
   $('date-delete').onclick=()=>{$('date-delete-confirm').hidden=false;};$('date-delete-no').onclick=()=>{$('date-delete-confirm').hidden=true;};$('date-delete-yes').onclick=()=>{state.importantDates=state.importantDates.filter(e=>e.id!==viewingEvent);save();showDateOverview();render();};
   let lastCalendarDay=calendarNow();
   function refreshCalendarDay(forceDates=false){
