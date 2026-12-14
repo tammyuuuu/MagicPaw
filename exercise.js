@@ -35,8 +35,8 @@
     const count = streak(days, new Date());
     Array.from(cells.children).forEach((cell,i) => cell.classList.toggle('filled',i<count));
     const remaining = Math.max(0, stage.days-count);
-    el('streak').textContent = '连续 '+count+' 天' + (awards[stage.id] ? '' : ' · 还差 '+remaining+' 天');
-    el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '待开发 · '+stage.scene+' · '+stage.name;
+    el('streak').textContent = '已连续练习 '+count+'/'+stage.days+' 天';
+    el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '再坚持 '+remaining+' 天，即可开发'+stage.scene+'「'+stage.name+'」';
   }
   function renderHistory() {
     const list = el('history-list');
