@@ -70,11 +70,19 @@ async function run(engine) {
       if (process.env.PAW_PREVIEW) await page.screenshot({path:path.join(process.env.PAW_PREVIEW, name+'.png')});
     };
     await shot('home');
+    const openProject = () => page.locator('#exercise-directory-list').getByRole('button', {name:'开胯', exact:true}).tap();
     await tap('all');
+    assert.deepEqual(await page.locator('#exercise-directory-list h3').allTextContents(), ['睡前项目']);
+    assert.deepEqual(await page.locator('#exercise-directory-list button').allTextContents(), ['开胯']);
+    assert(await video.isHidden());
+    await openProject();
     await page.waitForFunction(() => document.querySelector('#exercise-status').textContent.includes('首次'));
     assert.equal(await page.locator('#exercise-options').isVisible(), false);
+    assert(await page.locator('#exercise-more').isVisible());
     await shot('empty');
     await tap('back');
+    assert(await page.locator('#exercise-directory').isVisible());
+    await tap('directory-back');
     console.log(engine.name(), 'PASS phone, tablet, desktop, collapsed versions, import view');
     assert.deepEqual(errors,[]);
     if (!files.length) return;
@@ -106,6 +114,7 @@ async function run(engine) {
         URL.createObjectURL = blob => { window.loaded = blob; return create(blob); };
       });
       await tap('all');
+      await openProject();
       await page.waitForFunction(() => window.loaded instanceof Blob);
       const hash = await page.evaluate(async () => Array.from(new Uint8Array(
         await crypto.subtle.digest('SHA-256', await window.loaded.arrayBuffer()))));
@@ -144,8 +153,13 @@ async function run(engine) {
     });
     await tap('quick');
     await playing();
+    assert(await page.locator('#exercise-more').isHidden());
     console.log(engine.name(), 'PASS offline reload, tap to playing (ms)', await page.evaluate(() => window.delay));
     assert(Math.abs(await video.evaluate(v => v.duration)-536)<1);
+    await tap('back');
+    assert(await page.locator('#home').isVisible());
+    await tap('all');
+    await openProject();
     const option = async name => {
       await page.tap('#exercise-more summary');
       await page.locator('#exercise-options button').filter({hasText:name}).tap();
@@ -164,6 +178,7 @@ async function run(engine) {
     await page.waitForFunction(() => document.querySelector('video').hidden);
     await page.reload();
     await tap('all');
+    await openProject();
     await page.waitForFunction(() => document.querySelector('#exercise-status').textContent.includes('首次'));
     await option('地面开胯');
     await playing();

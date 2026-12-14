@@ -197,8 +197,12 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
 </div>
 </div>
 </section>
-<section id="exercise" role="tabpanel" aria-label="自在运动" hidden>
-  <header><button id="exercise-back">← 首页</button><h2>自在运动</h2></header>
+<section id="exercise-directory" role="tabpanel" aria-labelledby="exercise-directory-title" hidden>
+  <header class="exercise-header"><button id="exercise-directory-back">← 首页</button><h2 id="exercise-directory-title">全部运动</h2></header>
+  <div id="exercise-directory-list"></div>
+</section>
+<section id="exercise" role="tabpanel" aria-labelledby="exercise-player-title" hidden>
+  <header class="exercise-header"><button id="exercise-back">← 首页</button><h2 id="exercise-player-title">自在运动</h2></header>
   <div class="card">
     <div class="exercise-heading">
       <div><small id="exercise-scene"></small><h2 id="exercise-title"></h2></div>
@@ -216,8 +220,8 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
       <button id="exercise-remove" hidden>移除</button>
     </div>
   </div>
-  <details id="exercise-more" class="card">
-    <summary>其他版本</summary>
+  <details id="exercise-more" class="card" hidden>
+    <summary>跟练版本</summary>
     <div id="exercise-options"></div>
   </details>
 </section>
@@ -717,7 +721,7 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
     drawMiniChart();
     renderJournal();renderChart();renderHouse();
   }
-  function switchTab(id, autoplay=false){
+  function switchTab(id){
     refreshDate();
     if(!$('exercise').hidden && id!=='exercise') PawExercise.close();
     const enteringCycle=id==='cycle'&&$('cycle').hidden;
@@ -728,8 +732,7 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
       tab.setAttribute('aria-selected',tab===selectedTab);
       tab.tabIndex=tab===(selectedTab||tabs[0])?0:-1;
     }
-    if(id==='exercise') PawExercise.open(autoplay);
-    else if(enteringCycle)PawCycle.enter();
+    if(enteringCycle)PawCycle.enter();
     else if(id==='cycle')PawCycle.render();
     else if(id==='mood')PawMood.render();
     else render();
@@ -1423,11 +1426,29 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendarDay(true);});
 
   (()=>{const sel=document.getElementById('asc-select');if(!sel)return;sel.replaceChildren();const z0=document.createElement('option');z0.value='';z0.textContent='选择上升';sel.add(z0);ZODIAC.forEach(z=>{const o=document.createElement('option');o.value=z[0];o.textContent=z[1];sel.add(o);});if(state.ascendant&&ZODIAC.some(z=>z[0]===state.ascendant))sel.value=state.ascendant;sel.addEventListener('change',()=>{if(sel.value)state.ascendant=sel.value;else delete state.ascendant;save();renderChart();renderHouse();drawMiniChart();renderPlans();});})();
-  $('exercise-all').onclick=()=>switchTab('exercise');
+  function openExerciseDirectory(){
+    PawExercise.renderDirectory((project, entry)=>{
+      switchTab('exercise');
+      PawExercise.openProject(project, ()=>{
+        switchTab('exercise-directory');
+        entry.focus();
+      });
+      $('exercise-back').focus();
+    });
+    switchTab('exercise-directory');
+    $('exercise-directory-back').focus();
+  }
+  $('exercise-all').onclick=openExerciseDirectory;
+  $('exercise-directory-back').onclick=()=>{switchTab('home');$('exercise-all').focus();};
   $('exercise-history-open').onclick=()=>{switchTab('exercise-history');PawExercise.renderHistory();};
   $('exercise-history-back').onclick=()=>{switchTab('home');$('exercise-history-open').focus();};
-  $('exercise-quick').onclick=()=>switchTab('exercise',true);
-  $('exercise-back').onclick=()=>switchTab('home');
+  $('exercise-quick').onclick=()=>{
+    switchTab('exercise');
+    PawExercise.openQuick(()=>{
+      switchTab('home');
+      $('exercise-quick').focus();
+    });
+  };
   PawStorage.current = () => state;
   switchTab('home');
 })();

@@ -35,15 +35,20 @@
   #exercise-stage {margin:3px 0 5px}
   #exercise-quick strong {margin-top:3px}
 }
-#exercise {width:100%; margin:0 auto}
-body:has(#pwa-update:not([hidden])) #exercise {padding-top:48px}
-#exercise header {
+#exercise, #exercise-directory {width:100%; margin:0 auto}
+body:has(#pwa-update:not([hidden])) :is(#exercise, #exercise-directory) {padding-top:48px}
+.exercise-header {
   display:grid; grid-template-columns:1fr auto 1fr;
   align-items:center; margin:-8px 0 10px;
 }
-#exercise header h2 {font-size:17px; color:var(--title)}
-#exercise button, #exercise summary {font-size:14px; min-height:44px; color:#547f91; cursor:pointer}
-#exercise-back {justify-self:start; padding:0}
+.exercise-header h2 {font-size:17px; color:var(--title)}
+#exercise button, #exercise summary, #exercise-directory button {font-size:14px; min-height:44px; color:#547f91; cursor:pointer}
+#exercise-back, #exercise-directory-back {justify-self:start; padding:0; white-space:nowrap}
+.exercise-directory-group {padding:0 14px; margin-bottom:12px}
+.exercise-directory-group h3 {font-size:12px; color:#6d8995; margin:12px 0 0}
+.exercise-directory-group button {display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:0}
+.exercise-directory-group button + button {border-top:1px solid var(--line)}
+.exercise-directory-group button::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg);margin-right:4px}
 #exercise .card {padding:14px; margin-bottom:12px}
 .exercise-heading, #exercise-controls, .exercise-files, #exercise-options button {
   display:flex; align-items:center; justify-content:space-between;
@@ -68,6 +73,7 @@ body:has(#pwa-update:not([hidden])) #exercise {padding-top:48px}
 #exercise #exercise-more {display:block; padding:4px 14px}
 #exercise summary {line-height:44px}
 #exercise-options button {width:100%; border-top:1px solid var(--line); min-height:52px; color:var(--ink)}
+#exercise-options button[aria-current=true] {font-weight:600;color:#976378}
 @media (max-height:600px) {
   #exercise-quick .exercise-art {display:none}
   #exercise-quick strong {margin-top:4px; height:32px}

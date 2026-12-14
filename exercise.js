@@ -7,6 +7,10 @@
     {id:'hip-full', scene:'睡前项目', name:'开胯完整跟练', detail:'全部四个动作', seconds:733}
   ];
   const main = courses[0];
+  const projects = [
+    {name:'开胯', scene:'睡前项目', primary:main, videos:courses}
+  ];
+  const sceneOrder = ['睡前项目','晨起项目'];
   const el = name => document.getElementById('exercise-' + name);
   const video = el('video'), picker = el('file'), status = el('status');
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -282,23 +286,47 @@
     video.src = url;
     if (session.autoplay || importing) play();
   }
-  function show(course, autoplay) {
+  let project;
+  function renderDirectory(openProject) {
+    const groups = el('directory-list');
+    groups.textContent = '';
+    for (const scene of sceneOrder) {
+      const entries = projects.filter(item => item.scene === scene);
+      if (!entries.length) continue;
+      const group = document.createElement('section');
+      group.className = 'card exercise-directory-group';
+      const title = document.createElement('h3');
+      title.textContent = scene;
+      group.appendChild(title);
+      for (const item of entries) {
+        const button = document.createElement('button');
+        button.textContent = item.name;
+        button.onclick = () => openProject(item,button);
+        group.appendChild(button);
+      }
+      groups.appendChild(group);
+    }
+  }
+  function show(course, autoplay, chooseFile = false) {
     clearPlayer();
     const session = active = {course, autoplay};
     el('scene').textContent = course.scene + ' · ' + course.detail;
     el('title').textContent = course.name;
     el('time').textContent = clock(course.seconds);
-    el('more').open = false;
+    const versions = project?.videos || [];
+    const more = el('more');
+    more.open = false;
+    more.hidden = versions.length <= 1;
     const options = el('options');
     options.textContent = '';
-    for (const item of courses) {
-      if (item === course) continue;
+    for (const item of versions) {
       const button = document.createElement('button');
       button.textContent = item.name;
+      button.setAttribute('aria-current',item === course ? 'true' : 'false');
       const length = document.createElement('span');
       length.textContent = clock(item.seconds);
       button.appendChild(length);
-      button.onclick = () => show(item, true);
+      button.onclick = () => { if (item !== course) show(item, true); };
       options.appendChild(button);
     }
     const ready = file => {
@@ -308,7 +336,7 @@
     };
     if (course === main && defaultFile !== undefined) {
       ready(defaultFile);
-      if (autoplay && !defaultFile) picker.click();
+      if (chooseFile && !defaultFile) picker.click();
       return;
     }
     status.textContent = '正在读取本机视频…';
@@ -338,7 +366,21 @@
   };
   window.PawExercise = {
     renderHistory,
-    open(autoplay) { show(main, autoplay); },
+    renderDirectory,
+    openQuick(back) {
+      project = null;
+      el('back').textContent = '← 首页';
+      el('back').onclick = back;
+      el('player-title').textContent = '自在运动';
+      show(main, true, true);
+    },
+    openProject(item, back) {
+      project = item;
+      el('back').textContent = '← 全部运动';
+      el('back').onclick = back;
+      el('player-title').textContent = item.name;
+      show(item.primary, false);
+    },
     close() { active = null; clearPlayer(); }
   };
 })();
