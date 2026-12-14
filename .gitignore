@@ -1,3 +1,9 @@
 .DS_Store
 Thumbs.db
 *.log
+
+# Personal exercise media stays off GitHub.
+*.mp4
+*.m4v
+*.mov
+*.webm

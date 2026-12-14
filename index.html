@@ -148,63 +148,11 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
 .date-picker-open{width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;padding:12px;background:#fff;color:var(--ink)}.date-picker{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.date-picker .range select{display:block;width:100%;box-sizing:border-box;margin-top:5px;height:44px}.picker-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.picker-grid button{min-height:38px;border-radius:8px}.picker-grid button[aria-pressed=true]{background:#b5d8e8;color:#335d6e}.picker-grid span{text-align:center;font-size:12px;color:#91a2ab;padding:6px 0}.picker-actions{display:flex;justify-content:flex-end;gap:20px}
 .date-stamp.lunar-stamp{font-size:17px;white-space:nowrap}.lunar-stamp>span{display:block}.date-stamp.lunar-stamp small{margin-top:3px;font-size:11px;line-height:1.4;opacity:.8}
 
-#sleep-tile .sleep-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 0}
-#sleep-tile .sleep-moon{display:flex;color:#b99aa7}
-#sleep-tile .sleep-moon svg{width:25px;height:25px}
-#sleep-tile .sleep-body p{margin:0;text-align:center;font-size:12px;line-height:1.5;color:#91a2ab}
-#sleep-tile .sleep-actions{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
-#sleep-tile .sleep-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:112px;height:32px;flex:none;padding:0 10px;border:1px solid #ead7df;border-radius:999px;background:#faf0f4;color:#a47e8e;font:inherit;font-size:12px;line-height:1;white-space:nowrap}
-#sleep-tile .sleep-action svg{width:14px;height:14px;flex:none}
-#sleep-tile .sleep-action:hover{background:#f5e7ed;border-color:#dcbfcf}
-#sleep-tile .sleep-action:active{background:#efdee6}
-#sleep-tile .sleep-action:focus-visible,#sleep-tile .sleep-footer:focus-visible{outline:2px solid #b98da1;outline-offset:3px}
-#sleep-tile .sleep-footer{text-align:left;background:none}
-
-#sleep-page{max-width:680px;margin:0 auto;width:100%;color:var(--ink)}
-:is(#sleep-page,#sleep-editor) .journal-panel{padding:18px;margin-bottom:14px}
-:is(#sleep-page,#sleep-editor) .page-heading{margin-bottom:16px}:is(#sleep-page,#sleep-editor) .page-heading h2{font-size:19px}
-.sl-goals,.sl-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.sl-goals>div,.sl-metrics>div{background:#f5f9fb;border-radius:12px;padding:13px 10px;min-width:0}
-.sl-goals>div:last-child{background:#fbf2f6}.sl-goals span,.sl-metrics span{display:block;font-size:11px;color:#91a2ab;margin-bottom:7px}
-.sl-goals strong,.sl-metrics strong{font-size:17px;font-weight:500;color:#648b9d}
-.sl-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.sl-metrics strong{font-size:14px}
-:is(#sleep-page,#sleep-editor) button{font:inherit;cursor:pointer}:is(#sleep-page,#sleep-editor) .text-button{font-size:12px}
-.sl-tabs{display:flex;background:#f1f6f8;border-radius:999px;padding:3px;gap:3px}.sl-tabs button{padding:6px 12px;border-radius:999px;font-size:12px!important;color:#8ca4af}.sl-tabs button[aria-pressed=true]{background:#f8eaf0;color:#a17d8d}
-.sl-chart{height:130px;display:flex;align-items:flex-end;gap:4px;padding-top:16px;border-bottom:1px solid #e3edf1;margin-top:14px}.sl-bar-col{height:100%;flex:1;display:flex;align-items:flex-end;min-width:0}.sl-bar{width:100%;border-radius:5px 5px 0 0;background:#b7d8e5}.sl-bar-col:nth-child(3n) .sl-bar{background:#e8cdd9}.sl-bar.sl-missing{background:#e6edf0}
-.sl-axis{display:flex;justify-content:space-between;font-size:11px;color:#9aafb8;margin-top:7px}.sl-hint{font-size:11px;color:#9aafb8;line-height:1.7;margin:12px 0 0}
-.sl-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid #edf2f4;color:#648b9d}.sl-history-row:last-child{border-bottom:0}.sl-history-row strong{font-size:13px;font-weight:500}.sl-history-row small{display:block;font-size:11px;color:#9aafb8;line-height:1.6;margin-top:5px}.sl-history-value{font-size:12px;flex:none}
-:is(#sleep-page,#sleep-editor) input,:is(#sleep-page,#sleep-editor) select{box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;font:inherit;font-size:14px;color:#648b9d;background:#f5f9fb;border:1px solid #dfeaf0;border-radius:10px;padding:11px;margin-top:7px}
-:is(#sleep-page,#sleep-editor) label{display:block;font-size:12px;color:#829da9;margin:14px 0}
-:is(#sleep-page,#sleep-editor) form:not([hidden]){display:block}#sl-goal-form{margin-top:14px;padding-top:4px;border-top:1px solid #edf2f4}
-#sl-form{background:white;border:1px solid #e2ecf0;border-radius:16px;padding:18px;margin-top:16px}
-:is(#sleep-page,#sleep-editor) .sl-button,#sl-form button{background:#f8edf2;color:#a17d8d;border:1px solid #ead7e0;border-radius:999px;padding:9px 16px;font-size:12px}
-#sl-wakes>p{background:#f5f9fb;border-radius:12px;padding:10px;display:grid;gap:8px}#sl-wakes button{justify-self:end}#sl-error{font-size:12px;color:#ad768b}
-@media(max-width:380px){:is(#sleep-page,#sleep-editor) .journal-panel{padding:14px}.sl-metrics strong{font-size:12px}.sl-metrics>div{padding:10px 6px}.sl-history-row{gap:6px}.sl-history-value{font-size:11px}}
-
 #account{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;padding:24px 18px;text-align:center}body:has(#account:not([hidden])) .app{min-height:100dvh}.account-brand{flex:none}#account[hidden]{display:none}.account-brand{padding:0 0 36px}.account-brand>span{font-size:62px;color:#a7bfd5;line-height:1.3}.account-brand h2{font-size:25px;color:#7798af;letter-spacing:3px;margin:18px 0 12px}.account-brand p{font-size:12px;color:#a3a9ba;letter-spacing:3px}.account-actions{width:100%;max-width:360px;margin:0 auto;display:flex;flex-direction:column;gap:15px}.account-actions>button,.account-actions>label{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;border-radius:18px;font:inherit;font-size:16px;cursor:pointer}.account-export{background:#d8a8bc;color:white;border:1px solid #d8a8bc}.account-import{background:#faf0f4;color:#ad8194;border:1px solid #ead7e0}.account-actions>button:hover,.account-actions>label:hover{filter:brightness(.98)}.account-actions span{font-size:23px}.account-actions input:focus-visible{outline:2px solid #839eb7}#backup-status{font-size:12px;color:#927d84}#task-calendar{margin-top:22px}#task-calendar>.month-head{margin:16px 0 12px}#task-calendar .cal-day{margin-top:16px;margin-bottom:0;border:0;padding:12px 0 0}#task-calendar #cal-day-events{display:none}#important-top{margin-top:0!important;border-top:0!important;padding-top:0!important}#dates-overview>.page-heading:first-child{display:none}
-
-.sl-history-item{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #edf2f4}.sl-history-item:last-child{border-bottom:0}:is(#sleep-page,#sleep-editor) .sl-history-item .sl-history-row{flex:1;min-width:0;width:auto;border-bottom:0}:is(#sleep-page,#sleep-editor) .sl-history-delete{flex:none;border:1px solid #ead7e0;border-radius:999px;background:#faf0f4;color:#a17d8d;padding:6px 10px;font-size:11px}.sl-delete-confirm:not([hidden]){display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;width:100%;padding:0 0 12px;font-size:12px;color:#a17d8d}
-
-:is(#sleep-page,#sleep-editor) .sl-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-:is(#sleep-page,#sleep-editor) .sl-compact-form{margin-top:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
-:is(#sleep-page,#sleep-editor) .sl-compact-form>label{margin:0}:is(#sleep-page,#sleep-editor) .sl-compact-form input,:is(#sleep-page,#sleep-editor) .sl-compact-form select{margin-top:5px;padding:10px 11px;height:43px}
-:is(#sleep-page,#sleep-editor) .sl-field-title{font-size:12px;color:#829da9}.sl-time-pair{display:grid;grid-template-columns:1fr;gap:12px}:is(#sleep-page,#sleep-editor) .sl-time-pair label{display:flex;align-items:center;gap:8px;margin:0;font-size:12px}:is(#sleep-page,#sleep-editor) .sl-time-pair input{flex:1;width:0}
-:is(#sleep-page,#sleep-editor) .sl-compact-form .sl-save{width:100%;min-height:44px;margin-top:8px;border-radius:12px;background:#f8e7ef;color:#a17d8d;border:1px solid #ead7e0;font-size:14px}#sl-error:empty{display:none}
-
-.sl-edit-dialog{width:calc(100% - 28px);max-width:480px;max-height:88dvh;margin:auto;padding:18px;border:1px solid #eadfe7;border-radius:20px;background:#fff9fb;color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
-.sl-edit-dialog::backdrop{background:rgba(70,58,67,.28)}
-#sleep-editor .page-heading{margin-bottom:10px}#sleep-editor .page-heading h2{font-size:18px}
-#sleep-editor .sl-compact-form{margin:0;border:0;padding:0;background:transparent}
-body:has(.sl-edit-dialog[open]){overflow:hidden}
-
-#sleep-tile .sleep-actions.sleep-feelings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:220px}
-#sleep-tile .sleep-feelings .sleep-action{width:100%;min-width:0;height:30px;padding:0 6px}
-#sleep-tile .sleep-feelings .sleep-action svg{display:none}
-
-#sleep-page button.sl-bar-col{padding:0;border:0;background:transparent;border-radius:5px;cursor:pointer}#sleep-page .sl-bar-col[aria-pressed=true]{outline:2px solid #d5a2b9;outline-offset:2px}#sleep-page .sl-bar-col:focus-visible{outline:2px solid #91b9ce;outline-offset:2px}.sl-day-heading{font-size:12px;color:#829da9;margin-bottom:10px}
 </style>
 <link rel="stylesheet" href="cycle.css">
 <link rel="stylesheet" href="mood.css">
+<link rel="stylesheet" href="exercise.css">
 </head>
 <body>
 <main class="app">
@@ -228,8 +176,45 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   <button type="button" class="link" id="reminder-link">查看日历 →</button>
 </article>
 <div class="card tile bottom-tile"><h2>打卡计划</h2><div id="plan-list" class="plan-list"></div><div class="plan-foot"><button id="plan-edit">编辑</button><button id="plan-log">打卡记录</button></div></div>
-<div class="card tile bottom-tile" id="sleep-tile"><h2>睡眠打卡</h2><p class="muted">准备休息 · 夜醒 0 次</p></div>
+<div class="card tile bottom-tile" id="exercise-tile">
+  <h2>自在运动</h2>
+  <button id="exercise-quick" aria-label="睡前项目，床上开胯，开始跟练">
+    <svg class="exercise-art" viewBox="0 0 76 54" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <ellipse cx="37" cy="36" rx="33" ry="13" transform="rotate(-8 37 36)" fill="var(--blue)" stroke="none" opacity=".65"/>
+      <path d="M40 6a10 10 0 1 0 10 13A12 12 0 0 1 40 6Z" fill="#fff"/>
+      <path d="M56 7v7m-3.5-3.5h7M19 17v5m-2.5-2.5h5M38 45Q21 47 13 29q16 0 25 16Zm0 0q17 2 25-16-16 0-25 16Z" fill="#fff"/>
+      <path d="M30 36q2-6 8-9 6 3 8 9"/>
+    </svg>
+    <span>睡前项目</span>
+    <strong><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 3a1 1 0 0 1 1.5-.9l8 5a1 1 0 0 1 0 1.8l-8 5A1 1 0 0 1 4 13Z"/></svg>床上开胯</strong>
+  </button>
+  <button class="link" id="exercise-all">全部运动 →</button>
 </div>
+</div>
+</section>
+<section id="exercise" role="tabpanel" aria-label="自在运动" hidden>
+  <header><button id="exercise-back">← 首页</button><h2>自在运动</h2></header>
+  <div class="card">
+    <div class="exercise-heading">
+      <div><small id="exercise-scene"></small><h2 id="exercise-title"></h2></div>
+      <span id="exercise-time"></span>
+    </div>
+    <video id="exercise-video" controls playsinline webkit-playsinline preload="metadata" hidden></video>
+    <div id="exercise-controls" hidden>
+      <button id="exercise-play" class="exercise-primary">开始跟练</button>
+      <button id="exercise-fullscreen">全屏</button>
+    </div>
+    <p id="exercise-status" role="status"></p>
+    <div class="exercise-files">
+      <input id="exercise-file" type="file" accept="video/*,.mp4,.m4v,.mov" hidden>
+      <button id="exercise-import" class="exercise-primary">导入本地视频</button>
+      <button id="exercise-remove" hidden>移除</button>
+    </div>
+  </div>
+  <details id="exercise-more" class="card">
+    <summary>其他版本</summary>
+    <div id="exercise-options"></div>
+  </details>
 </section>
 <section id="records" aria-label="日运记录" hidden>
 <div id="journal-list"><button class="text-button" id="journal-back">← 返回首页</button><div class="page-heading"><div><h2>日运记录</h2><p class="muted">每天一张，留一点时间给自己</p></div><div class="ph-actions"><button class="text-button" id="export-open">导出</button></div></div>
@@ -654,7 +639,7 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
 <div id="pwa-update" hidden style="position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px;background:#fff2d9;z-index:30;text-align:center;font-size:13px">新版已就绪，完成当前编辑后 <button class="text-button" id="pwa-reload">更新</button></div>
 <div id="save-status" role="status" hidden></div>
 <script src="cycle-data.js"></script><script src="cycle-advice.js"></script><script src="cycle-panel.js"></script>
-<script src="mood-data.js"></script><script src="storage.js"></script><script src="cycle.js"></script><script src="sleep.js"></script><script src="mood-chart.js"></script><script src="mood.js"></script>
+<script src="mood-data.js"></script><script src="storage.js"></script><script src="cycle.js"></script><script src="mood-chart.js"></script><script src="mood.js"></script>
 <script src="tarot_data.js"></script>
 <script src="tarot_daily_content.js"></script>
 <script src="tarot_minor_daily_content.js"></script>
@@ -698,7 +683,6 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   function taskCheckCount(task){const ids=new Set(task.planIds||[]);return Object.values(state.checklog).reduce((count,day)=>count+(Array.isArray(day)&&day.some(id=>ids.has(String(id)))?1:0),0);}
   syncTaskLibrary();
   function save(){return PawStorage.save(state);}
-  setTimeout(()=>PawSleep(state,save),0);
   function day(){if(!state.days[today] || typeof state.days[today]!=='object') state.days[today]={notes:[],checked:false};return state.days[today];}
   function refreshDate(){const key=journalKey();if(key!==today){today=key;render();renderJournal();}}
   function paintCard(target,card,reversed=false){
@@ -721,8 +705,9 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
     drawMiniChart();
     renderJournal();renderChart();renderHouse();
   }
-  function switchTab(id){
+  function switchTab(id, autoplay=false){
     refreshDate();
+    if(!$('exercise').hidden && id!=='exercise') PawExercise.close();
     const enteringCycle=id==='cycle'&&$('cycle').hidden;
     const tabs=[...document.querySelectorAll('[data-tab]')];
     const selectedTab=tabs.find(tab=>tab.dataset.tab===id);
@@ -731,7 +716,8 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
       tab.setAttribute('aria-selected',tab===selectedTab);
       tab.tabIndex=tab===(selectedTab||tabs[0])?0:-1;
     }
-    if(enteringCycle)PawCycle.enter();
+    if(id==='exercise') PawExercise.open(autoplay);
+    else if(enteringCycle)PawCycle.enter();
     else if(id==='cycle')PawCycle.render();
     else if(id==='mood')PawMood.render();
     else render();
@@ -1425,10 +1411,14 @@ body:has(.sl-edit-dialog[open]){overflow:hidden}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendarDay(true);});
 
   (()=>{const sel=document.getElementById('asc-select');if(!sel)return;sel.replaceChildren();const z0=document.createElement('option');z0.value='';z0.textContent='选择上升';sel.add(z0);ZODIAC.forEach(z=>{const o=document.createElement('option');o.value=z[0];o.textContent=z[1];sel.add(o);});if(state.ascendant&&ZODIAC.some(z=>z[0]===state.ascendant))sel.value=state.ascendant;sel.addEventListener('change',()=>{if(sel.value)state.ascendant=sel.value;else delete state.ascendant;save();renderChart();renderHouse();drawMiniChart();renderPlans();});})();
+  $('exercise-all').onclick=()=>switchTab('exercise');
+  $('exercise-quick').onclick=()=>switchTab('exercise',true);
+  $('exercise-back').onclick=()=>switchTab('home');
   PawStorage.current = () => state;
   switchTab('home');
 })();
 </script>
+<script src="exercise.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

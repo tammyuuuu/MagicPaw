@@ -10,7 +10,7 @@ const MEDIA = PREFIX + 'media';
 // Bump for worker-only fixes that need a page reload, even when the HTML is unchanged.
 const SHELL_VERSION = 2;
 const POINTER = new URL('__paw_current', ROOT).href;
-const CORE = ['index.html', 'manifest.webmanifest', 'storage.js', 'sleep.js', 'pwa.js',
+const CORE = ['index.html', 'manifest.webmanifest', 'storage.js', 'exercise.js', 'exercise.css', 'pwa.js',
   'cycle-data.js', 'cycle-advice.js', 'cycle-panel.js', 'cycle.js', 'cycle.css', 'mood-data.js', 'mood-chart.js', 'mood.js', 'mood.css',
   'tarot_data.js', 'tarot_daily_content.js', 'tarot_minor_daily_content.js', 'tarot_spiritual_content.js'];
 const IMAGES = ['assets/icon-192.png', 'assets/icon-512.png',
