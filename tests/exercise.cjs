@@ -59,6 +59,12 @@ async function run(engine) {
     for (const [width,height] of [[320,568],[375,667],[768,1024],[1366,768],[390,844]]) {
       await page.setViewportSize({width,height});
       assert(await fit(), 'layout ' + width);
+      assert(await page.evaluate(() => {
+        const rect = id => document.getElementById(id).getBoundingClientRect();
+        return rect('exercise-quick').bottom <= rect('exercise-stage').top+1 &&
+          rect('exercise-stage').bottom <= rect('exercise-history-open').top+1 &&
+          rect('exercise-history-open').bottom <= rect('exercise-tile').bottom+1;
+      }), 'progress and links fit tile at ' + width);
     }
     const shot = async name => {
       if (process.env.PAW_PREVIEW) await page.screenshot({path:path.join(process.env.PAW_PREVIEW, name+'.png')});
@@ -170,6 +176,58 @@ async function run(engine) {
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),raw);
     assert.deepEqual(errors,[]);
     console.log(engine.name(), 'PASS isolated versions, remove, journal unchanged');
+
+    // Use real media time ranges offline, including a seek and native replay.
+    await video.evaluate(v => v.pause());
+    await page.clock.setFixedTime(new Date(2026,11,14,12));
+    await page.evaluate(() => {
+      const state = PawStorage.current();
+      const days = {};
+      for (let i=5;i<=13;i++) days['2026-12-'+String(i).padStart(2,'0')] = {'hip-bed':1};
+      state.exercisePractice = {days, awards:{}};
+      if (!PawStorage.save(state)) throw Error('fixture save failed');
+    });
+    await video.evaluate(v => {v.currentTime=v.duration*0.93; v.playbackRate=16; return v.play();});
+    await page.waitForFunction(() => document.querySelector('video').ended);
+    const count = () => page.evaluate(() => PawStorage.current().exercisePractice.days['2026-12-14']?.['hip-floor'] || 0);
+    assert.equal(await count(),0,'skipped time must not count');
+    await tap('play');
+    await page.waitForFunction(() => !document.querySelector('video').paused && document.querySelector('video').currentTime > 15);
+    await tap('play');
+    const at = await video.evaluate(v => v.currentTime);
+    assert(at < 100);
+    await video.evaluate(v => {v.currentTime=5;});
+    await tap('play');
+    await page.waitForFunction(() => document.querySelector('video').currentTime > 145);
+    assert.equal(await count(),0,'rewatched time must not count twice');
+    await page.waitForSelector('#exercise-award', {timeout:15000});
+    assert.equal(await count(),1);
+    assert.equal(await page.locator('#exercise-cells .filled').count(),10);
+    assert.equal(await page.locator('#exercise-target').innerText(),'五行气功·可以开发');
+    await page.tap('#exercise-award button');
+    await page.waitForFunction(() => document.querySelector('video').ended);
+    await tap('play');
+    await page.waitForFunction(() => PawStorage.current().exercisePractice.days['2026-12-14']['hip-floor']===2,null,{timeout:25000});
+    assert(await page.locator('#exercise-award').isHidden());
+    await page.tap('#tab-home');
+    await page.tap('#exercise-history-open');
+    assert.match(await page.locator('#exercise-history-list section').first().innerText(), /2026-12-14\s*地面开胯\s*2 次/);
+    await page.clock.setFixedTime(new Date(2026,11,16,12));
+    await page.reload();
+    assert.equal(await page.locator('#exercise-cells .filled').count(),0);
+    assert.equal(await page.locator('#exercise-target').innerText(),'五行气功·可以开发');
+    await page.tap('#tab-account');
+    const [withHistory] = await Promise.all([page.waitForEvent('download'),page.click('#backup-all')]);
+    const exported = JSON.parse(await fs.readFile(await withHistory.path(),'utf8'));
+    assert.equal(exported.data.exercisePractice.days['2026-12-14']['hip-floor'],2);
+    assert.deepEqual(exported.data.sleep,sleep);
+    page.once('dialog', dialog => dialog.accept());
+    await Promise.all([page.waitForNavigation(),page.locator('#restore-all').setInputFiles({
+      name:'exercise-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))
+    })]);
+    assert.deepEqual(await page.evaluate(() => PawStorage.current().exercisePractice),exported.data.exercisePractice);
+    assert.deepEqual(errors,[]);
+    console.log('PASS real playback threshold, replay, seek, daily counts, ten days, persistent unlock and backup');
   } finally { await context.close(); }
 }
 (async () => {

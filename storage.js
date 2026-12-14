@@ -14,6 +14,16 @@
   function validate(value) {
     const object = v => v && typeof v === 'object' && !Array.isArray(v);
     if (!object(value)) throw Error('备份格式无效');
+    if ('exercisePractice' in value) {
+      const practice = value.exercisePractice;
+      const dayKey = /^\d{4}-\d{2}-\d{2}$/;
+      if (!object(practice) || !object(practice.days) || !object(practice.awards) ||
+          Object.entries(practice.days).some(([day,counts]) => !dayKey.test(day) || !object(counts) ||
+            Object.values(counts).some(count => !Number.isSafeInteger(count) || count < 1)) ||
+          Object.values(practice.awards).some(day => typeof day !== 'string' || !dayKey.test(day))) {
+        throw Error('练习记录格式异常');
+      }
+    }
     for (const key of ['days', 'checklog', 'checkSnapshots']) {
       if (key in value && !object(value[key])) throw Error(key + ' 数据格式异常');
     }
@@ -148,7 +158,7 @@
   };
   function restore(data, cycleData, moodData) {
     validate(data);
-    const scope = ['日运', '日程', '打卡'];
+    const scope = ['日运', '日程', '打卡', '练习'];
     if (cycleData !== undefined) scope.push('经期');
     if (moodData !== undefined) scope.push('心情');
     if (!confirm('恢复将替换当前设备的' + scope.join('、') + '记录。请先导出完整备份。确定恢复？')) return;

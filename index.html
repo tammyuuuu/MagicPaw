@@ -188,7 +188,12 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
     <span>睡前项目</span>
     <strong><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 3a1 1 0 0 1 1.5-.9l8 5a1 1 0 0 1 0 1.8l-8 5A1 1 0 0 1 4 13Z"/></svg>床上开胯</strong>
   </button>
-  <button class="link" id="exercise-all">全部运动 →</button>
+  <div id="exercise-stage">
+    <div id="exercise-cells" aria-hidden="true"></div>
+    <p id="exercise-streak"></p>
+    <p id="exercise-target"></p>
+  </div>
+  <div class="plan-foot"><button id="exercise-all">全部运动</button><button id="exercise-history-open">练习记录</button></div>
 </div>
 </div>
 </section>
@@ -216,6 +221,13 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
     <div id="exercise-options"></div>
   </details>
 </section>
+<section id="exercise-history" role="tabpanel" aria-label="练习记录" hidden>
+  <div class="page-heading"><button class="text-button" id="exercise-history-back">← 首页</button><h2>练习记录</h2></div>
+  <div class="card" id="exercise-history-list"></div>
+</section>
+<aside id="exercise-award" class="card" role="status" hidden>
+  <span>恭喜连续练习10天！可以开始开发五行气功啦。</span><button aria-label="关闭祝贺通知">×</button>
+</aside>
 <section id="records" aria-label="日运记录" hidden>
 <div id="journal-list"><button class="text-button" id="journal-back">← 返回首页</button><div class="page-heading"><div><h2>日运记录</h2><p class="muted">每天一张，留一点时间给自己</p></div><div class="ph-actions"><button class="text-button" id="export-open">导出</button></div></div>
 
@@ -1412,6 +1424,8 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
 
   (()=>{const sel=document.getElementById('asc-select');if(!sel)return;sel.replaceChildren();const z0=document.createElement('option');z0.value='';z0.textContent='选择上升';sel.add(z0);ZODIAC.forEach(z=>{const o=document.createElement('option');o.value=z[0];o.textContent=z[1];sel.add(o);});if(state.ascendant&&ZODIAC.some(z=>z[0]===state.ascendant))sel.value=state.ascendant;sel.addEventListener('change',()=>{if(sel.value)state.ascendant=sel.value;else delete state.ascendant;save();renderChart();renderHouse();drawMiniChart();renderPlans();});})();
   $('exercise-all').onclick=()=>switchTab('exercise');
+  $('exercise-history-open').onclick=()=>{switchTab('exercise-history');PawExercise.renderHistory();};
+  $('exercise-history-back').onclick=()=>{switchTab('home');$('exercise-history-open').focus();};
   $('exercise-quick').onclick=()=>switchTab('exercise',true);
   $('exercise-back').onclick=()=>switchTab('home');
   PawStorage.current = () => state;

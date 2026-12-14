@@ -12,6 +12,141 @@
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   let active, url, wake, requesting = false;
 
+  const stage = {id:'five-elements', scene:'晨起项目', name:'五行气功', days:10,
+    courses:new Set(courses.map(course => course.id))};
+  function dateKey(date) {
+    return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'),
+      String(date.getDate()).padStart(2,'0')].join('-');
+  }
+  function streak(days, now) {
+    const cursor = new Date(now);
+    const previous = () => cursor.setDate(cursor.getDate()-1);
+    const practiced = () => Object.keys(days[dateKey(cursor)] || {}).some(id => stage.courses.has(id));
+    if (!practiced()) previous();
+    let count = 0;
+    while (practiced()) { count++; previous(); }
+    return count;
+  }
+  function ledger() { return PawStorage.current?.()?.exercisePractice || {days:{}, awards:{}}; }
+  const cells = el('cells');
+  for (let i=0; i<stage.days; i++) cells.appendChild(document.createElement('i'));
+  function renderProgress() {
+    const {days, awards} = ledger();
+    const count = streak(days, new Date());
+    Array.from(cells.children).forEach((cell,i) => cell.classList.toggle('filled',i<count));
+    const remaining = Math.max(0, stage.days-count);
+    el('streak').textContent = '连续 '+count+' 天' + (awards[stage.id] ? '' : ' · 还差 '+remaining+' 天');
+    el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '待开发 · '+stage.scene+' · '+stage.name;
+  }
+  function renderHistory() {
+    const list = el('history-list');
+    const days = ledger().days;
+    list.textContent = '';
+    for (const day of Object.keys(days).sort().reverse()) {
+      const group = document.createElement('section');
+      const title = document.createElement('h3');
+      title.textContent = day;
+      group.appendChild(title);
+      for (const [id,count] of Object.entries(days[day])) {
+        const row = document.createElement('p');
+        const total = document.createElement('span');
+        row.textContent = courses.find(course => course.id === id)?.name || id;
+        total.textContent = count+' 次';
+        row.appendChild(total);
+        group.appendChild(row);
+      }
+      list.appendChild(group);
+    }
+    if (!list.children.length) list.textContent = '暂无练习记录。每次播放满 80% 后自动记录。';
+  }
+  function refreshProgress() {
+    renderProgress();
+    if (!el('history').hidden) renderHistory();
+  }
+  refreshProgress();
+  window.addEventListener('storage', refreshProgress);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProgress(); });
+  // Recalculate at local midnight even when the home screen stays open.
+  function scheduleMidnight() {
+    const next = new Date();
+    next.setHours(24,0,0,0);
+    setTimeout(() => { refreshProgress(); scheduleMidnight(); }, next.getTime()-Date.now()+50);
+  }
+  scheduleMidnight();
+  el('award').querySelector('button').onclick = () => { el('award').hidden = true; };
+  function recordPractice(course) {
+    const state = PawStorage.current();
+    const now = new Date();
+    const key = dateKey(now);
+    const old = ledger();
+    const today = {...old.days[key]};
+    today[course.id] = (today[course.id] || 0)+1;
+    const days = {...old.days, [key]:today};
+    const awards = {...old.awards};
+    const unlocked = !awards[stage.id] && streak(days,now)>=stage.days;
+    if (unlocked) awards[stage.id] = key;
+    const exercisePractice = {days, awards};
+    if (!PawStorage.save({...state,exercisePractice})) return;
+    state.exercisePractice = exercisePractice;
+    refreshProgress();
+    if (unlocked) el('award').hidden = false;
+  }
+
+  // played contains the browser's merged ranges for this source. A native replay
+  // keeps those old ranges, so intersect them with ranges traversed on this run.
+  let attempt;
+  let replay = false;
+  function startAttempt() {
+    attempt = {ranges:[], anchor:video.currentTime, counted:false};
+  }
+  function sample() {
+    if (!attempt || !active || !url || attempt.counted || video.seeking ||
+        !Number.isFinite(video.duration) || video.duration<=0) return;
+    const played = video.played;
+    if (!replay) {
+      let seconds = 0;
+      for (let i=0; i<played.length; i++) seconds += played.end(i)-played.start(i);
+      if (seconds >= video.duration*0.8) {
+        attempt.counted = true;
+        recordPractice(active.course);
+      }
+      return;
+    }
+    const end = video.currentTime;
+    const start = attempt.anchor;
+    attempt.anchor = end;
+    if (start === null || end<=start) return;
+    const ranges = attempt.ranges;
+    for (let i=0; i<played.length; i++) {
+      const a = Math.max(start,played.start(i)), b = Math.min(end,played.end(i));
+      if (b>a) ranges.push([a,b]);
+    }
+    ranges.sort((a,b) => a[0]-b[0]);
+    const merged = [];
+    for (const range of ranges) {
+      const last = merged[merged.length-1];
+      if (last && range[0]<=last[1]) last[1] = Math.max(last[1],range[1]);
+      else merged.push(range);
+    }
+    attempt.ranges = merged;
+    if (merged.reduce((total,[a,b]) => total+b-a,0) >= video.duration*0.8) {
+      attempt.counted = true;
+      recordPractice(active.course);
+    }
+  }
+  video.addEventListener('play', () => { if (!attempt && active && url) startAttempt(); });
+  video.addEventListener('seeking', () => { if (attempt) attempt.anchor = null; });
+  video.addEventListener('seeked', () => {
+    if (attempt?.counted && video.currentTime === 0) {
+      replay = true;
+      startAttempt();
+    }
+    if (attempt) attempt.anchor = video.currentTime;
+  });
+  video.addEventListener('timeupdate', sample);
+  video.addEventListener('pause', sample);
+  video.addEventListener('ended', () => { sample(); attempt = null; replay = true; });
+
   // Close each connection after commit. Safari may discard idle connections.
   function store(id, operation, value) {
     return new Promise((resolve, reject) => {
@@ -82,6 +217,8 @@
   };
 
   function clearPlayer() {
+    attempt = null;
+    replay = false;
     release();
     video.onloadedmetadata = video.onerror = null;
     if (url) {
@@ -200,6 +337,7 @@
     }
   };
   window.PawExercise = {
+    renderHistory,
     open(autoplay) { show(main, autoplay); },
     close() { active = null; clearPlayer(); }
   };
