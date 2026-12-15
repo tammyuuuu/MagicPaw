@@ -23,11 +23,29 @@
 #exercise-tile .plan-foot button {white-space:nowrap}
 #exercise-history {width:100%;margin:0 auto}
 #exercise-history .page-heading {margin-bottom:12px}
+#exercise-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#exercise-stats .card, #exercise-calendar, #exercise-history-list {padding:12px}
+#exercise-stats h3, #exercise-details-heading h3 {margin:0;font-size:13px;color:var(--title)}
+#exercise-stats p {font-size:12px;margin:6px 0}
+#exercise-stats progress {width:100%;height:6px;accent-color:var(--active);appearance:none;border:0;border-radius:5px;background:var(--line)}
+#exercise-stats progress::-webkit-progress-bar {background:var(--line);border-radius:5px}
+#exercise-stats progress::-webkit-progress-value {background:var(--active);border-radius:5px}
+#exercise-stats progress::-moz-progress-bar {background:var(--active);border-radius:5px}
+#exercise-calendar {margin-top:8px;--cycle-muted:var(--ink);--cycle-ink:var(--title)}
+#exercise-calendar .cycle-pager button {width:38px;height:34px;background:transparent}
+#exercise-calendar .cycle-week {margin:6px 0 2px}
+#exercise-calendar .cycle-day > span {padding:0; text-decoration:none}
+#exercise-calendar .practiced > span {background:var(--blue);background:color-mix(in srgb,var(--active) 36%,white)}
+#exercise-calendar .cycle-day[aria-current=date] > span {border-color:var(--active)}
+#exercise-calendar .cycle-day[aria-pressed=true] > span {outline:1px solid var(--ink);outline-offset:1px}
+#exercise-details-heading {display:flex;align-items:center;justify-content:space-between;min-height:38px;margin-top:4px}
+#exercise-clear-date {min-height:36px}
+body:has(#pwa-update:not([hidden])) #exercise-history {padding-top:48px}
 #exercise-history-list {font-size:14px}
 #exercise-history-list section + section {border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #exercise-history-list h3 {font-size:13px;margin:0 0 4px;color:var(--title)}
 #exercise-history-list p {display:flex;justify-content:space-between;padding:4px 0}
-#exercise-history-list span {color:#79646e}
+#exercise-history-list :is(span,time) {color:var(--ink);font-size:12px;white-space:nowrap;margin-left:8px}
 #exercise-award {position:fixed;z-index:40;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:420px;padding:12px 16px;display:flex;flex-direction:row;align-items:center;gap:8px;box-shadow:0 4px 20px #78586924;font-size:14px}
 #exercise-award button {flex:none;width:36px;height:36px;font-size:20px;color:#976378}
 @media(max-height:700px) {

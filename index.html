@@ -227,6 +227,18 @@ select,textarea,input[type=date]{background:#fffaf8;border-color:var(--line)}
 </section>
 <section id="exercise-history" role="tabpanel" aria-label="练习记录" hidden>
   <div class="page-heading"><button class="text-button" id="exercise-history-back">← 首页</button><h2>练习记录</h2></div>
+  <div id="exercise-stats">
+    <section class="card"><h3>本周练习</h3><p id="exercise-week-value"></p><progress id="exercise-week-meter" max="7" value="0" aria-label="本周练习天数"></progress></section>
+    <section class="card"><h3>本月练习</h3><p id="exercise-month-value"></p><progress id="exercise-month-meter" value="0" aria-label="本月练习天数"></progress></section>
+  </div>
+  <section class="card" aria-label="运动日历" id="exercise-calendar">
+    <div class="cycle-date-row"><div class="cycle-pager">
+      <button id="exercise-month-prev" aria-label="上个月">‹</button><strong id="exercise-calendar-month" aria-live="polite"></strong><button id="exercise-month-next" aria-label="下个月">›</button>
+    </div></div>
+    <div class="cycle-week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div class="cycle-grid" id="exercise-calendar-grid" role="group" aria-label="选择练习日期"></div>
+  </section>
+  <div id="exercise-details-heading"><h3 id="exercise-details-title">练习明细</h3><button id="exercise-clear-date" class="text-button" hidden>全部日期</button></div>
   <div class="card" id="exercise-history-list"></div>
 </section>
 <aside id="exercise-award" class="card" role="status" hidden>

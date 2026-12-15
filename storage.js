@@ -23,6 +23,15 @@
           Object.values(practice.awards).some(day => typeof day !== 'string' || !dayKey.test(day))) {
         throw Error('练习记录格式异常');
       }
+      if ('times' in practice && (!object(practice.times) ||
+          Object.entries(practice.times).some(([day,groups]) => !practice.days[day] || !object(groups) ||
+            Object.entries(groups).some(([id,times]) => !Array.isArray(times) ||
+              !Object.prototype.hasOwnProperty.call(practice.days[day],id) || times.length > practice.days[day][id] ||
+              times.some(stamp => typeof stamp !== 'string' || stamp.slice(0,10)!==day ||
+                !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/.test(stamp) ||
+                !Number.isFinite(Date.parse(stamp))))))) {
+        throw Error('练习时间格式异常');
+      }
     }
     for (const key of ['days', 'checklog', 'checkSnapshots']) {
       if (key in value && !object(value[key])) throw Error(key + ' 数据格式异常');

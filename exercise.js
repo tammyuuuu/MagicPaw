@@ -42,27 +42,111 @@
     el('streak').textContent = '已连续练习 '+count+'/'+stage.days+' 天';
     el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '再坚持 '+remaining+' 天，即可开发'+stage.scene+'「'+stage.name+'」';
   }
+  let calendarMonth, selectedDate;
+  const weekdays = '日一二三四五六';
+  const mondayOffset = date => (date.getDay()+6)%7;
+  const daysInMonth = date => new Date(date.getFullYear(),date.getMonth()+1,0).getDate();
+  const practiced = (days, key) => Object.keys(days[key] || {}).length > 0;
+  function renderStats(days, now) {
+    const weekStart = new Date(now);
+    weekStart.setDate(weekStart.getDate()-mondayOffset(now));
+    const monthStart = new Date(now.getFullYear(),now.getMonth(),1);
+    for (const [period,start,total] of [['week',weekStart,7], ['month',monthStart,daysInMonth(now)]]) {
+      let count = 0;
+      const cursor = new Date(start);
+      for (let i=0; i<total; i++, cursor.setDate(cursor.getDate()+1)) {
+        if (practiced(days,dateKey(cursor))) count++;
+      }
+      el(period+'-value').textContent = count+' / '+total+' 天 · '+Math.round(count/total*100)+'%';
+      const meter = el(period+'-meter');
+      meter.max = total;
+      meter.value = count;
+    }
+  }
+  function renderCalendar(days, now) {
+    const grid = el('calendar-grid');
+    const month = calendarMonth || new Date(now.getFullYear(),now.getMonth(),1);
+    const today = dateKey(now);
+    const total = daysInMonth(month);
+    el('calendar-month').textContent = month.getFullYear()+' 年 '+(month.getMonth()+1)+' 月';
+    grid.textContent = '';
+    for (let i=0; i<mondayOffset(month); i++) grid.appendChild(document.createElement('span'));
+    for (let day=1; day<=total; day++) {
+      const date = new Date(month.getFullYear(),month.getMonth(),day);
+      const key = dateKey(date);
+      const button = document.createElement('button');
+      const label = document.createElement('span');
+      label.textContent = day;
+      button.className = 'cycle-day';
+      button.dataset.date = key;
+      button.classList.toggle('practiced',practiced(days,key));
+      button.setAttribute('aria-label',key + (practiced(days,key) ? '，有练习记录' : ''));
+      button.setAttribute('aria-pressed',String(selectedDate===key));
+      if (key===today) button.setAttribute('aria-current','date');
+      button.appendChild(label);
+      button.onclick = () => {
+        selectedDate = key;
+        renderHistory();
+        grid.querySelector('[data-date="'+key+'"]').focus();
+      };
+      grid.appendChild(button);
+    }
+  }
   function renderHistory() {
     const list = el('history-list');
-    const days = ledger().days;
+    const {days, times} = ledger();
+    const now = new Date();
+    renderStats(days,now);
+    renderCalendar(days,now);
+    el('clear-date').hidden = !selectedDate;
+    el('details-title').textContent = selectedDate ? '当天练习' : '练习明细';
     list.textContent = '';
-    for (const day of Object.keys(days).sort().reverse()) {
+    const dates = selectedDate ? [selectedDate] : Object.keys(days).sort().reverse();
+    for (const day of dates) {
       const group = document.createElement('section');
       const title = document.createElement('h3');
-      title.textContent = day;
+      const counts = days[day] || {};
+      const total = Object.values(counts).reduce((sum,count) => sum+count,0);
+      const date = new Date(day+'T12:00:00');
+      title.textContent = day+' · 星期'+weekdays[date.getDay()]+' · 共 '+total+' 次';
       group.appendChild(title);
-      for (const [id,count] of Object.entries(days[day])) {
+      const rows = [];
+      for (const [id,count] of Object.entries(counts)) {
+        const name = projects.flatMap(project => project.videos).find(course => course.id === id)?.name || id;
+        const recorded = times?.[day]?.[id] || [];
+        for (const stamp of recorded) rows.push({name,stamp});
+        if (recorded.length<count) rows.push({name, untimed:count-recorded.length});
+      }
+      rows.sort((a,b) => (b.stamp ? Date.parse(b.stamp) : 0)-(a.stamp ? Date.parse(a.stamp) : 0));
+      for (const {name,stamp,untimed} of rows) {
         const row = document.createElement('p');
-        const total = document.createElement('span');
-        row.textContent = courses.find(course => course.id === id)?.name || id;
-        total.textContent = count+' 次';
-        row.appendChild(total);
+        const detail = document.createElement(stamp ? 'time' : 'span');
+        row.textContent = name;
+        if (stamp) {
+          detail.dateTime = stamp;
+          detail.textContent = stamp.slice(11,16);
+        } else detail.textContent = untimed+' 次 · 未记录时间';
+        row.appendChild(detail);
         group.appendChild(row);
       }
+      if (!total) group.appendChild(document.createTextNode('当天暂无练习记录。'));
       list.appendChild(group);
     }
     if (!list.children.length) list.textContent = '暂无练习记录。每次播放满 80% 后自动记录。';
   }
+  function changeMonth(offset) {
+    const month = calendarMonth || new Date();
+    calendarMonth = new Date(month.getFullYear(),month.getMonth()+offset,1);
+    selectedDate = null;
+    renderHistory();
+  }
+  el('month-prev').onclick = () => changeMonth(-1);
+  el('month-next').onclick = () => changeMonth(1);
+  el('clear-date').onclick = () => {
+    selectedDate = null;
+    renderHistory();
+    el('month-prev').focus();
+  };
   function refreshProgress() {
     renderProgress();
     if (!el('history').hidden) renderHistory();
@@ -89,7 +173,13 @@
     const awards = {...old.awards};
     const unlocked = !awards[stage.id] && streak(days,now)>=stage.days;
     if (unlocked) awards[stage.id] = key;
-    const exercisePractice = {days, awards};
+    // Keep the local clock time and UTC offset together, even after timezone changes.
+    const offset = -now.getTimezoneOffset();
+    const local = new Date(now.getTime()+offset*60000).toISOString().slice(0,-1);
+    const stamp = local+(offset < 0 ? '-' : '+')+clock(Math.abs(offset)).padStart(5,'0');
+    const dayTimes = {...old.times?.[key]};
+    dayTimes[course.id] = [...(dayTimes[course.id] || []),stamp];
+    const exercisePractice = {days, awards, times:{...old.times,[key]:dayTimes}};
     if (!PawStorage.save({...state,exercisePractice})) return;
     state.exercisePractice = exercisePractice;
     refreshProgress();
@@ -365,7 +455,7 @@
     }
   };
   window.PawExercise = {
-    renderHistory,
+    renderHistory() { calendarMonth = selectedDate = null; renderHistory(); },
     renderDirectory,
     openQuick(back) {
       project = null;
