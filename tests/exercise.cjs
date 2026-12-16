@@ -56,6 +56,9 @@ async function run(engine) {
     const fit = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       document.querySelector('#exercise-all').getBoundingClientRect().bottom <= innerHeight);
     assert.equal(await page.locator('#sleep-tile,#sleep-page').count(),0);
+    assert.equal(await page.locator('#exercise-cells i').count(),7);
+    assert.equal(await page.locator('#exercise-streak').innerText(),'已累计练习 0/7 天');
+    assert.equal(await page.locator('#exercise-target').innerText(),'再练习 7 天，即可开发晨起项目「五行气功」');
     for (const [width,height] of [[320,568],[375,667],[768,1024],[1366,768],[390,844]]) {
       await page.setViewportSize({width,height});
       assert(await fit(), 'layout ' + width);
@@ -198,10 +201,14 @@ async function run(engine) {
     await page.evaluate(() => {
       const state = PawStorage.current();
       const days = {};
-      for (let i=5;i<=13;i++) days['2026-12-'+String(i).padStart(2,'0')] = {'hip-bed':1};
+      for (const i of [1,3,5,8,10,13]) days['2026-12-'+String(i).padStart(2,'0')] = {'hip-bed':2};
       state.exercisePractice = {days, awards:{}};
       if (!PawStorage.save(state)) throw Error('fixture save failed');
+      document.dispatchEvent(new Event('visibilitychange'));
     });
+    assert.equal(await page.locator('#exercise-cells .filled').count(),6);
+    assert.equal(await page.locator('#exercise-streak').innerText(),'已累计练习 6/7 天');
+    assert.equal(await page.locator('#exercise-target').innerText(),'再练习 1 天，即可开发晨起项目「五行气功」');
     await video.evaluate(v => {v.currentTime=v.duration*0.93; v.playbackRate=16; return v.play();});
     await page.waitForFunction(() => document.querySelector('video').ended);
     const count = () => page.evaluate(() => PawStorage.current().exercisePractice.days['2026-12-14']?.['hip-floor'] || 0);
@@ -217,7 +224,8 @@ async function run(engine) {
     assert.equal(await count(),0,'rewatched time must not count twice');
     await page.waitForSelector('#exercise-award', {timeout:15000});
     assert.equal(await count(),1);
-    assert.equal(await page.locator('#exercise-cells .filled').count(),10);
+    assert.equal(await page.locator('#exercise-cells .filled').count(),7);
+    assert.match(await page.locator('#exercise-award').innerText(),/恭喜累计练习7天/);
     assert.equal(await page.locator('#exercise-target').innerText(),'五行气功·可以开发');
     await page.tap('#exercise-award button');
     await page.waitForFunction(() => document.querySelector('video').ended);
@@ -228,13 +236,13 @@ async function run(engine) {
     await page.tap('#tab-home');
     await page.tap('#exercise-history-open');
     assert.equal(await page.locator('#exercise-week-value').innerText(),'1 / 7 天 · 14%');
-    assert.equal(await page.locator('#exercise-month-value').innerText(),'10 / 31 天 · 32%');
+    assert.equal(await page.locator('#exercise-month-value').innerText(),'7 / 31 天 · 23%');
     assert.match(await page.locator('#exercise-history-list section').first().innerText(), /2026-12-14 · 星期一 · 共 2 次/);
     assert.deepEqual(await page.locator('#exercise-history-list time').allTextContents(),['19:35','12:00']);
     assert.match(await page.locator('#exercise-history-list section').nth(1).innerText(), /未记录时间/);
     const dateButton = date => page.locator('#exercise-calendar-grid [data-date="'+date+'"]');
     assert.equal(await dateButton('2026-12-14').getAttribute('aria-current'),'date');
-    assert.equal(await page.locator('#exercise-calendar-grid .practiced').count(),10);
+    assert.equal(await page.locator('#exercise-calendar-grid .practiced').count(),7);
     await dateButton('2026-12-13').tap();
     assert.equal(await page.locator('#exercise-history-list section').count(),1);
     assert.equal(await page.locator('#exercise-history-list time').count(),0);
@@ -246,7 +254,7 @@ async function run(engine) {
     assert.equal(await page.locator('#exercise-calendar-grid button').count(),31);
     await page.clock.setFixedTime(new Date(2026,11,16,12));
     await page.reload();
-    assert.equal(await page.locator('#exercise-cells .filled').count(),0);
+    assert.equal(await page.locator('#exercise-cells .filled').count(),7);
     assert.equal(await page.locator('#exercise-target').innerText(),'五行气功·可以开发');
     await page.tap('#tab-account');
     const [withHistory] = await Promise.all([page.waitForEvent('download'),page.click('#backup-all')]);
@@ -258,8 +266,21 @@ async function run(engine) {
       name:'exercise-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))
     })]);
     assert.deepEqual(await page.evaluate(() => PawStorage.current().exercisePractice),exported.data.exercisePractice);
+    // The upgrade grants an existing qualifying history once, without a new video.
+    await page.evaluate(key => {
+      const saved = JSON.parse(localStorage.getItem(key));
+      saved.exercisePractice.awards = {};
+      saved.exercisePractice.days['2026-11-05'] = {'hip-bed':1};
+      localStorage.setItem(key,JSON.stringify(saved));
+    },key);
+    await page.reload();
+    await page.waitForSelector('#exercise-award');
+    assert.equal(await page.locator('#exercise-streak').innerText(),'已累计练习 7/7 天');
+    assert.equal(await page.evaluate(() => PawStorage.current().exercisePractice.awards['five-elements']),'2026-12-16');
+    await page.reload();
+    assert(await page.locator('#exercise-award').isHidden());
     assert.deepEqual(errors,[]);
-    console.log('PASS real playback threshold, replay, seek, daily counts, ten days, persistent unlock and backup');
+    console.log('PASS real playback, seven distinct days, historical unlock, stats and backup');
   } finally { await context.close(); }
 }
 (async () => {

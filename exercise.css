@@ -15,7 +15,7 @@
 #exercise-quick strong svg {width:15px; height:15px; margin-right:5px}
 #exercise-quick:active strong, #exercise .exercise-primary:active {background:var(--blue)}
 #exercise-stage {flex:none; margin:5px 0 9px; color:var(--ink); text-align:left}
-#exercise-cells {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+#exercise-cells {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 #exercise-cells i {height:8px;border:1px solid var(--line);background:#faf4f7;border-radius:3px}
 #exercise-cells .filled {background:var(--brand);border-color:var(--brand-hover)}
 #exercise-streak {margin:5px 0 2px;font-size:12px;font-variant-numeric:tabular-nums}

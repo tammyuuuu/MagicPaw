@@ -16,31 +16,24 @@
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   let active, url, wake, requesting = false;
 
-  const stage = {id:'five-elements', scene:'晨起项目', name:'五行气功', days:10,
-    courses:new Set(courses.map(course => course.id))};
+  const stage = {id:'five-elements', scene:'晨起项目', name:'五行气功', days:7};
   function dateKey(date) {
     return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'),
       String(date.getDate()).padStart(2,'0')].join('-');
   }
-  function streak(days, now) {
-    const cursor = new Date(now);
-    const previous = () => cursor.setDate(cursor.getDate()-1);
-    const practiced = () => Object.keys(days[dateKey(cursor)] || {}).some(id => stage.courses.has(id));
-    if (!practiced()) previous();
-    let count = 0;
-    while (practiced()) { count++; previous(); }
-    return count;
+  function practiceDayTotal(days) {
+    return Object.values(days).filter(counts => Object.keys(counts).length > 0).length;
   }
   function ledger() { return PawStorage.current?.()?.exercisePractice || {days:{}, awards:{}}; }
   const cells = el('cells');
   for (let i=0; i<stage.days; i++) cells.appendChild(document.createElement('i'));
   function renderProgress() {
     const {days, awards} = ledger();
-    const count = streak(days, new Date());
+    const count = Math.min(stage.days,practiceDayTotal(days));
     Array.from(cells.children).forEach((cell,i) => cell.classList.toggle('filled',i<count));
-    const remaining = Math.max(0, stage.days-count);
-    el('streak').textContent = '已连续练习 '+count+'/'+stage.days+' 天';
-    el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '再坚持 '+remaining+' 天，即可开发'+stage.scene+'「'+stage.name+'」';
+    const remaining = stage.days-count;
+    el('streak').textContent = '已累计练习 '+count+'/'+stage.days+' 天';
+    el('target').textContent = awards[stage.id] ? stage.name+'·可以开发' : '再练习 '+remaining+' 天，即可开发'+stage.scene+'「'+stage.name+'」';
   }
   let calendarMonth, selectedDate;
   const weekdays = '日一二三四五六';
@@ -151,8 +144,25 @@
     renderProgress();
     if (!el('history').hidden) renderHistory();
   }
-  refreshProgress();
-  window.addEventListener('storage', refreshProgress);
+  function savePractice(practice, today) {
+    const state = PawStorage.current();
+    const unlocked = !practice.awards[stage.id] && practiceDayTotal(practice.days)>=stage.days;
+    const updated = unlocked ?
+      {...practice, awards:{...practice.awards,[stage.id]:today}} : practice;
+    if (!PawStorage.save({...state, exercisePractice:updated})) return;
+    state.exercisePractice = updated;
+    if (unlocked) el('award').hidden = false;
+  }
+  function refreshSavedPractice() {
+    const practice = ledger();
+    // An existing history can already qualify on first opening after the update.
+    if (!practice.awards[stage.id] && practiceDayTotal(practice.days)>=stage.days) {
+      savePractice(practice,dateKey(new Date()));
+    }
+    refreshProgress();
+  }
+  refreshSavedPractice();
+  window.addEventListener('storage', refreshSavedPractice);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProgress(); });
   // Recalculate at local midnight even when the home screen stays open.
   function scheduleMidnight() {
@@ -163,27 +173,20 @@
   scheduleMidnight();
   el('award').querySelector('button').onclick = () => { el('award').hidden = true; };
   function recordPractice(course) {
-    const state = PawStorage.current();
     const now = new Date();
     const key = dateKey(now);
     const old = ledger();
     const today = {...old.days[key]};
     today[course.id] = (today[course.id] || 0)+1;
     const days = {...old.days, [key]:today};
-    const awards = {...old.awards};
-    const unlocked = !awards[stage.id] && streak(days,now)>=stage.days;
-    if (unlocked) awards[stage.id] = key;
     // Keep the local clock time and UTC offset together, even after timezone changes.
     const offset = -now.getTimezoneOffset();
     const local = new Date(now.getTime()+offset*60000).toISOString().slice(0,-1);
     const stamp = local+(offset < 0 ? '-' : '+')+clock(Math.abs(offset)).padStart(5,'0');
     const dayTimes = {...old.times?.[key]};
     dayTimes[course.id] = [...(dayTimes[course.id] || []),stamp];
-    const exercisePractice = {days, awards, times:{...old.times,[key]:dayTimes}};
-    if (!PawStorage.save({...state,exercisePractice})) return;
-    state.exercisePractice = exercisePractice;
+    savePractice({...old,days,times:{...old.times,[key]:dayTimes}},key);
     refreshProgress();
-    if (unlocked) el('award').hidden = false;
   }
 
   // played contains the browser's merged ranges for this source. A native replay
